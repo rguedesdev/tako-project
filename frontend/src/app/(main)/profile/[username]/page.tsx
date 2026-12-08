@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import ImageUploadField from "@/components/ImageUploadField/page";
 import { useToast } from "@/context/ToastContext";
@@ -13,6 +12,7 @@ import { graphqlRequest } from "@/lib/graphql";
 import { profileSettingsSchema } from "@/lib/validation";
 import { discardImage, uploadImage, type UploadedMedia } from "@/lib/upload";
 import { SHOP_ITEMS } from "@/lib/otamart";
+import { ShopTextContent } from "@/components/ShopTextContent/page";
 import styles from "./profile.module.css";
 
 const SOCIAL_FIELDS = [
@@ -40,6 +40,7 @@ export default function ProfilePage() {
   const { showToast } = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [name, setName] = useState("");
+  const [usernameValue, setUsernameValue] = useState("");
   const [email, setEmail] = useState("");
   const [media, setMedia] = useState<File | null>(null);
   const [showAdultContent, setShowAdultContent] = useState(false);
@@ -50,13 +51,9 @@ export default function ProfilePage() {
   const ownProfile = authenticatedUser?.username === username;
   const { inventory } = useShopInventory(profile?.id ?? authenticatedUser?.id ?? username, username);
   const equippedFrame = SHOP_ITEMS.find((item) => item.id === inventory.equipped.frame);
-  const equippedFont = SHOP_ITEMS.find((item) => item.id === inventory.equipped.font);
-  const selectedImageUrl = useMemo(() => media ? URL.createObjectURL(media) : null, [media]);
-
-  useEffect(() => () => {
-    if (selectedImageUrl) URL.revokeObjectURL(selectedImageUrl);
-  }, [selectedImageUrl]);
-
+  const equippedFontStyle = SHOP_ITEMS.find((item) => item.id === inventory.equipped.fontStyle);
+  const equippedFontColor = SHOP_ITEMS.find((item) => item.id === inventory.equipped.fontColor);
+  const equippedAnimation = SHOP_ITEMS.find((item) => item.id === inventory.equipped.animation);
   useEffect(() => {
     if (authLoading) return;
     if (!authenticatedUser || !authToken) {
@@ -73,6 +70,7 @@ export default function ProfilePage() {
       if (!active) return;
       setProfile(me);
       setName(me?.name ?? "");
+      setUsernameValue(me?.username ?? "");
       setEmail(me?.email ?? "");
       setShowAdultContent(me?.preferences.showAdultContent === true);
       setSocialMedias(me?.socialMedias ?? {});
@@ -83,7 +81,7 @@ export default function ProfilePage() {
     return () => { active = false; };
   }, [username, authToken, authLoading, authenticatedUser, ownProfile, router]);
 
-  if (authLoading || !profile) {
+  if (!profile) {
     return <main className={styles.page}><p>{message || "Carregando perfil…"}</p></main>;
   }
 
@@ -91,7 +89,7 @@ export default function ProfilePage() {
     if (!profile) return;
     const normalizedSocialMedias = Object.fromEntries(SOCIAL_FIELDS.map(([key]) => [key, socialMedias[key] ?? ""])) as Record<SocialKey, string>;
     const normalizedTrackers = Object.fromEntries(TRACKER_FIELDS.map(([key]) => [key, trackers[key] ?? ""])) as Record<TrackerKey, string>;
-    const validation = profileSettingsSchema.safeParse({ name, email, showAdultContent, socialMedias: normalizedSocialMedias, trackers: normalizedTrackers });
+    const validation = profileSettingsSchema.safeParse({ name, username: usernameValue, email, showAdultContent, socialMedias: normalizedSocialMedias, trackers: normalizedTrackers });
     if (!validation.success) {
       const validationMessage = validation.error.issues[0]?.message ?? "Confira os dados informados.";
       setMessage(validationMessage);
@@ -111,6 +109,7 @@ export default function ProfilePage() {
       setProfile(updateMyProfile);
       updateAuthenticatedUser({ ...updateMyProfile, email: updateMyProfile.email ?? email });
       setName(updateMyProfile.name);
+      setUsernameValue(updateMyProfile.username);
       setEmail(updateMyProfile.email ?? email);
       setShowAdultContent(updateMyProfile.preferences.showAdultContent);
       setSocialMedias(updateMyProfile.socialMedias ?? {});
@@ -118,6 +117,7 @@ export default function ProfilePage() {
       setMedia(null);
       setMessage("");
       showToast("Perfil atualizado.", "success");
+      if (updateMyProfile.username !== username) router.replace(`/profile/${encodeURIComponent(updateMyProfile.username)}`);
       router.refresh();
     } catch (error) {
       if (uploaded) await discardImage(uploaded.id).catch(() => undefined);
@@ -133,18 +133,20 @@ export default function ProfilePage() {
     <main className={styles.page}>
       <section className={styles.card}>
         <div className={styles.header}>
-          <Image data-frame={equippedFrame?.className} src={selectedImageUrl || profile.profilePicture || "/image-placeholder.svg"} alt="Foto de perfil" width={112} height={112} unoptimized />
-          <div>
-            <h1 data-font={equippedFont?.className}>{profile.name}</h1>
+          <ImageUploadField label="Foto de perfil" purpose="USER_AVATAR" shape="circle" currentUrl={profile.profilePicture} value={media} onChange={setMedia} disabled={busy} pickerClassName={styles.profileAvatarPicker} frameClassName={equippedFrame?.className} frameGradient={equippedFrame?.gradient} showLabel={false} />
+          <div className={styles.headerIdentity}>
+            <h1 data-font={equippedFontStyle?.className} data-animation={equippedAnimation?.className} data-font-color={equippedFontColor?.gradient ? equippedFontColor.id : undefined} data-text={profile.name} aria-label={profile.name} style={equippedFontColor ? { ...(equippedFontColor.gradient ? { "--shop-text-gradient": equippedFontColor.gradient } : {}), ...(equippedFontColor.color ? { color: equippedFontColor.color, WebkitTextFillColor: equippedFontColor.color } : {}), ...(equippedFontColor.glow ? { textShadow: equippedFontColor.glow } : {}) } as CSSProperties : undefined}><ShopTextContent text={profile.name} animation={equippedAnimation?.className} /></h1>
             <p>@{profile.username}</p>
-            <span>{profile.subscription.plan}</span>
+            <span className={styles.planBadge}>{profile.subscription.plan}</span>
           </div>
         </div>
         {ownProfile && (
           <form className={styles.form} autoComplete="off" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-            <ImageUploadField label="Foto de perfil" purpose="USER_AVATAR" shape="circle" currentUrl={profile.profilePicture} value={media} onChange={setMedia} disabled={busy} showPreview={false} />
-            <label>Nome<input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
-            <label>E-mail<input type="email" value={email} maxLength={254} autoComplete="off" required disabled={busy} onChange={(event) => setEmail(event.target.value)} /></label>
+            <div className={styles.basicFields}>
+              <label>Nome<input value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></label>
+              <label>Username<input value={usernameValue} minLength={3} maxLength={30} autoCapitalize="none" spellCheck={false} disabled={busy} onChange={(event) => setUsernameValue(event.target.value)} /></label>
+              <label>E-mail<input type="email" value={email} maxLength={254} autoComplete="off" required disabled={busy} onChange={(event) => setEmail(event.target.value)} /></label>
+            </div>
             <label className={styles.toggle}><input type="checkbox" checked={showAdultContent} onChange={(event) => setShowAdultContent(event.target.checked)} /><span><strong>Exibir conteúdo adulto (+18)</strong><small>Oculto por padrão. Esta preferência fica salva na sua conta.</small></span></label>
             <fieldset className={styles.linkFields}>
               <legend>Links públicos</legend>

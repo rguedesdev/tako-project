@@ -169,34 +169,21 @@ class UserService {
     const limit = Math.min(100, Math.max(1, Math.trunc(requestedLimit || 6)));
     const rows = await UserChapterReadModel.aggregate([
       { $match: { user: new Types.ObjectId(userID) } },
-      { $sort: { createdAt: -1 } },
-      { $group: { _id: "$manga", lastReadAt: { $first: "$createdAt" } } },
+      { $addFields: { readAt: { $ifNull: ["$lastReadAt", "$createdAt"] } } },
+      { $sort: { readAt: -1 } },
+      { $group: { _id: "$manga", lastReadAt: { $first: "$readAt" } } },
       { $sort: { lastReadAt: -1 } },
       { $limit: limit },
     ]);
     const mangaIDs = rows.map((row: any) => row._id);
-    const [mangas, groupCoverRelations] = await Promise.all([
-      MangaModel.find({ _id: { $in: mangaIDs } }).select("title mangaCover mangaCoverID").lean(),
-      GroupMangaModel.find({ manga: { $in: mangaIDs }, mangaCoverIDOverride: { $ne: null } })
-        .sort({ updatedAt: -1 })
-        .select("manga mangaCoverIDOverride")
-        .lean(),
-    ]);
+    const mangas = await MangaModel.find({ _id: { $in: mangaIDs } }).select("title mangaCover mangaCoverID").lean();
     const byID = new Map(mangas.map((manga: any) => [String(manga._id), manga]));
-    const coverByManga = new Map<string, string>();
-    for (const relation of groupCoverRelations as any[]) {
-      const key = String(relation.manga);
-      if (!coverByManga.has(key) && relation.mangaCoverIDOverride) coverByManga.set(key, String(relation.mangaCoverIDOverride));
-    }
     const recentMangas = await Promise.all(rows.map(async (row: any) => {
       const manga: any = byID.get(String(row._id));
       if (!manga) return null;
-      const groupCoverID = coverByManga.get(String(manga._id));
       const mangaCover = manga.mangaCoverID
         ? (await MediaService.getReady(manga.mangaCoverID))?.url ?? null
-        : manga.mangaCover || (groupCoverID
-          ? (await MediaService.getReady(groupCoverID))?.url ?? null
-          : null);
+        : manga.mangaCover || null;
       return {
         id: String(manga._id),
         title: manga.title,
@@ -233,6 +220,14 @@ class UserService {
         throw graphQLError("Nome inválido.", "BAD_USER_INPUT");
       }
       updates.name = name;
+    }
+    if (data.username !== undefined && data.username !== current.username) {
+      const alreadyUsed = await UserModel.exists({
+        username: data.username,
+        _id: { $ne: current._id },
+      });
+      if (alreadyUsed) throw graphQLError("Este username já está em uso.", "CONFLICT");
+      updates.username = data.username;
     }
     if (data.email !== undefined) {
       const parsedEmail = emailSchema.safeParse(data.email);
@@ -283,12 +278,15 @@ class UserService {
         { returnDocument: "after", runValidators: true },
       ).lean();
       if (pictureChanged && current.profilePictureID) {
-        await MediaService.orphan(current.profilePictureID, "USER", userID);
+        await MediaService.orphanAndDelete(current.profilePictureID, "USER", userID);
       }
       return serializeUser(user);
     } catch (error: any) {
       if (error?.code === 11000 && (error?.keyPattern?.email || error?.keyValue?.email)) {
         throw graphQLError("Este e-mail já está em uso.", "CONFLICT");
+      }
+      if (error?.code === 11000 && (error?.keyPattern?.username || error?.keyValue?.username)) {
+        throw graphQLError("Este username já está em uso.", "CONFLICT");
       }
       throw error;
     }

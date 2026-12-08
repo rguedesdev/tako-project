@@ -14,6 +14,14 @@ export function NavigationLoading() {
     timeout.current = setTimeout(() => setLoading(false), 120);
   }, []);
 
+  const begin = useCallback(() => {
+    if (timeout.current) clearTimeout(timeout.current);
+    timeout.current = setTimeout(() => {
+      setLoading(true);
+      timeout.current = setTimeout(() => setLoading(false), 10_000);
+    }, 180);
+  }, []);
+
   useEffect(() => {
     finish();
   }, [pathname, finish]);
@@ -29,15 +37,11 @@ export function NavigationLoading() {
       const destination = new URL(link.href, window.location.href);
       if (destination.origin !== window.location.origin || destination.pathname === window.location.pathname) return;
 
-      setLoading(true);
-      if (timeout.current) clearTimeout(timeout.current);
-      timeout.current = setTimeout(() => setLoading(false), 10000);
+      begin();
     }
 
     function handlePopState() {
-      setLoading(true);
-      if (timeout.current) clearTimeout(timeout.current);
-      timeout.current = setTimeout(() => setLoading(false), 10000);
+      begin();
     }
 
     document.addEventListener("click", handleClick, true);
@@ -47,7 +51,7 @@ export function NavigationLoading() {
       window.removeEventListener("popstate", handlePopState);
       if (timeout.current) clearTimeout(timeout.current);
     };
-  }, []);
+  }, [begin]);
 
   if (!loading) return null;
 

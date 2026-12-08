@@ -1,6 +1,7 @@
 import CommentService from "./service";
 import { requireAuthenticated } from "../../../services/auth/authorization";
 import MediaService from "../media/service";
+import { WalletService } from "../wallet/service";
 
 const commentResolvers = {
   Query: {
@@ -47,6 +48,7 @@ const commentResolvers = {
     profilePicture: async (author: any) => author.profilePictureID
       ? (await MediaService.getReady(author.profilePictureID))?.url ?? null
       : author.profilePicture ?? null,
+    publicStyle: (author: any) => WalletService.getPublicStyle(String(author._id ?? author.id)),
   },
 };
 

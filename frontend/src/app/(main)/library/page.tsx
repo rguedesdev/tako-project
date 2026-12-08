@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LuSquareLibrary } from "react-icons/lu";
 
 import { useUser } from "@/context/UserContext";
@@ -14,16 +14,20 @@ export default function LibraryPage() {
   const { authenticatedUser, authToken, authLoading } = useUser();
   const [mangas, setMangas] = useState<Manga[]>([]);
   const [loading, setLoading] = useState(true);
+  const hasLoadedLibrary = useRef(false);
   const [error, setError] = useState("");
 
   const loadLibrary = useCallback(async () => {
     if (!authenticatedUser || !authToken) {
       setMangas([]);
-      setLoading(false);
+      hasLoadedLibrary.current = false;
+      if (!authLoading) setLoading(false);
       return;
     }
-    setLoading(true);
-    setError("");
+    if (!hasLoadedLibrary.current) {
+      setLoading(true);
+      setError("");
+    }
     try {
       const data = await graphqlRequest<{ myLibrary: Manga[] }>(
         `query MyLibrary {
@@ -40,12 +44,14 @@ export default function LibraryPage() {
         authToken,
       );
       setMangas(data.myLibrary);
+      hasLoadedLibrary.current = true;
+      setError("");
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar sua biblioteca.");
+      if (!hasLoadedLibrary.current) setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar sua biblioteca.");
     } finally {
       setLoading(false);
     }
-  }, [authenticatedUser, authToken]);
+  }, [authenticatedUser, authLoading, authToken]);
 
   useEffect(() => { void loadLibrary(); }, [loadLibrary]);
 
@@ -71,7 +77,7 @@ export default function LibraryPage() {
         {!loading && !error && <span className={styles.count}>{mangas.length} {mangas.length === 1 ? "Manga" : "Mangas"}</span>}
       </header>
 
-      {authLoading || loading ? <p className={styles.notice} role="status">Carregando biblioteca…</p>
+      {loading || (authLoading && !authenticatedUser) ? <p className={styles.notice} role="status">Carregando biblioteca…</p>
         : !authenticatedUser ? <section className={styles.empty}><h2>Entre para acessar sua biblioteca</h2><p>Adicione obras à sua biblioteca para encontrá-las reunidas aqui.</p><Link href="/signin">Entrar</Link></section>
           : error ? <section className={styles.empty} role="alert"><h2>Não foi possível carregar sua biblioteca</h2><p>{error}</p><button type="button" onClick={() => void loadLibrary()}>Tentar novamente</button></section>
             : mangas.length === 0 ? <section className={styles.empty}><h2>Sua biblioteca está vazia</h2><p>Visite uma obra e use “Adicionar à Biblioteca” para guardá-la aqui.</p><Link href="/mangas">Explorar obras</Link></section>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -14,12 +14,14 @@ import { useToast } from "@/context/ToastContext";
 import { useShopInventory } from "@/hooks/useShopInventory";
 import { graphqlRequest } from "@/lib/graphql";
 import { SHOP_ITEMS } from "@/lib/otamart";
+import { AvatarFrame, hasAvatarFrameOverlay } from "@/components/AvatarFrame/page";
+import { ShopTextContent } from "@/components/ShopTextContent/page";
 import styles from "./comments.module.css";
 
 const COMMENT_FIELDS = `
   id content parentCommentId createdAt updatedAt edited deleted
   likeCount likedByMe replyCount
-  author { id name username profilePicture }
+  author { id name username profilePicture publicStyle { equipped { fontStyle fontColor animation frame } } }
 `;
 const commentSchema = z.object({ content: z.string().trim().min(1, "Escreva algo antes de publicar.").max(2000, "O comentário pode ter no máximo 2000 caracteres.") }).strict();
 
@@ -30,6 +32,7 @@ interface User {
   name: string;
   username: string;
   profilePicture?: string | null;
+  publicStyle?: { equipped?: { fontStyle?: string | null; fontColor?: string | null; animation?: string | null; frame?: string | null } | null } | null;
 }
 
 interface Comment {
@@ -82,21 +85,28 @@ function initials(user?: User | null) {
     .toUpperCase();
 }
 
-function Avatar({ user, size = "normal", frame }: { user?: User | null; size?: "normal" | "small"; frame?: string }) {
-  return user?.profilePicture ? (
-    // User-uploaded URLs are runtime data, so a regular img avoids coupling to Next image hosts.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className={`${styles.avatar} ${styles[size]}`} data-frame={frame} src={user.profilePicture} alt="" />
-  ) : (
-    <span className={`${styles.avatar} ${styles.avatarFallback} ${styles[size]}`} data-frame={frame} aria-hidden="true">
-      {initials(user)}
-    </span>
+function Avatar({ user, size = "normal", frame, frameGradient }: { user?: User | null; size?: "normal" | "small" | "composer"; frame?: string; frameGradient?: string }) {
+  const frameStyle = frameGradient && !hasAvatarFrameOverlay(frame) ? { "--shop-frame-gradient": frameGradient } as CSSProperties : undefined;
+  const sizeClass = size === "composer" ? styles.composerAvatar : styles[size];
+  return (
+    <AvatarFrame frame={frame}>
+      {user?.profilePicture ? (
+        // User-uploaded URLs are runtime data, so a regular img avoids coupling to Next image hosts.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={`${styles.avatar} ${sizeClass}`} data-frame={hasAvatarFrameOverlay(frame) ? undefined : frame} style={frameStyle} src={user.profilePicture} alt="" />
+      ) : (
+        <span className={`${styles.avatar} ${styles.avatarFallback} ${sizeClass}`} data-frame={hasAvatarFrameOverlay(frame) ? undefined : frame} style={frameStyle} aria-hidden="true">
+          {initials(user)}
+        </span>
+      )}
+    </AvatarFrame>
   );
 }
 
 function Composer({
   user,
   frame,
+  frameGradient,
   autoFocus = false,
   initialValue = "",
   placeholder = "Escreva um comentário…",
@@ -107,6 +117,7 @@ function Composer({
 }: {
   user: User;
   frame?: string;
+  frameGradient?: string;
   autoFocus?: boolean;
   initialValue?: string;
   placeholder?: string;
@@ -139,7 +150,7 @@ function Composer({
 
   return (
     <form className={`${styles.composer} ${animated ? styles.composerEnter : ""}`} autoComplete="off" noValidate onSubmit={handleSubmit(submit)}>
-      <Avatar user={user} size="small" frame={frame} />
+      <Avatar user={user} size="composer" frame={frame} frameGradient={frameGradient} />
       <div className={styles.composerBody}>
         <div className={styles.textareaWrap}>
           <textarea
@@ -187,6 +198,9 @@ function CommentItem({
   onDeleted,
   equippedFrame,
   equippedFont,
+  equippedAnimation,
+  equippedFrameGradient,
+  equippedFontColor,
 }: {
   comment: Comment;
   chapterId: string;
@@ -197,6 +211,9 @@ function CommentItem({
   onDeleted?: (comment: Comment) => void;
   equippedFrame?: string;
   equippedFont?: string;
+  equippedAnimation?: string;
+  equippedFrameGradient?: string;
+  equippedFontColor?: { id: string; gradient?: string; color?: string; glow?: string };
 }) {
   const [comment, setComment] = useState(initialComment);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -212,9 +229,23 @@ function CommentItem({
   const [repliesError, setRepliesError] = useState("");
   const { showError } = useToast();
   const isOwner = currentUser?.id === comment.author.id;
-  const isCurrentAuthor = currentUser?.id === comment.author.id;
-  const authorFrame = isCurrentAuthor ? equippedFrame : undefined;
-  const authorFont = isCurrentAuthor ? equippedFont : undefined;
+  const publicStyle = comment.author.publicStyle?.equipped;
+  const authorFrameItem = SHOP_ITEMS.find((item) => item.id === publicStyle?.frame);
+  const authorFontItem = SHOP_ITEMS.find((item) => item.id === publicStyle?.fontStyle);
+  const authorAnimationItem = SHOP_ITEMS.find((item) => item.id === publicStyle?.animation);
+  const authorFontColorItem = SHOP_ITEMS.find((item) => item.id === publicStyle?.fontColor);
+  const authorFrame = authorFrameItem?.className;
+  const authorFont = authorFontItem?.className;
+  const authorAnimation = authorAnimationItem?.className;
+  const authorFrameGradient = authorFrameItem?.gradient;
+  const authorFontColor = authorFontColorItem ? { id: authorFontColorItem.id, gradient: authorFontColorItem.gradient, color: authorFontColorItem.color, glow: authorFontColorItem.glow } : undefined;
+  const authorNameStyle = authorFontColor ? {
+    ...(authorFontColor.gradient ? { "--shop-text-gradient": authorFontColor.gradient } : {}),
+    ...(authorFontColor.color ? { color: authorFontColor.color, WebkitTextFillColor: authorFontColor.color } : {}),
+    ...(authorFontColor.glow ? { textShadow: authorFontColor.glow } : {}),
+  } as CSSProperties : undefined;
+  const composerFrame = currentUser?.id === comment.author.id ? authorFrame : equippedFrame;
+  const composerFrameGradient = currentUser?.id === comment.author.id ? authorFrameGradient : equippedFrameGradient;
   const replyParentId = rootCommentId ?? comment.id;
 
   useEffect(() => setComment(initialComment), [initialComment]);
@@ -348,12 +379,12 @@ function CommentItem({
 
   return (
     <article className={`${styles.comment} ${isReply ? styles.reply : ""}`}>
-      <Avatar user={comment.author} size={isReply ? "small" : "normal"} frame={authorFrame} />
+      <Avatar user={comment.author} size={isReply ? "small" : "normal"} frame={authorFrame} frameGradient={authorFrameGradient} />
       <div className={styles.commentBody}>
         <header className={styles.commentHeader}>
           <div className={styles.identity}>
-            <strong><Link className={styles.identityName} data-font={authorFont} href={`/member/${encodeURIComponent(comment.author.username)}`} aria-label={`Ver perfil de ${comment.author.name}`}>
-              {comment.author.name}
+            <strong><Link className={styles.identityName} data-font={authorFont} data-animation={authorAnimation} data-font-color={authorFontColor?.gradient ? authorFontColor.id : undefined} data-text={comment.author.name} style={authorNameStyle} href={`/member/${encodeURIComponent(comment.author.username)}`} aria-label={`Ver perfil de ${comment.author.name}`}>
+              <ShopTextContent text={comment.author.name} animation={authorAnimation} />
             </Link></strong>
             <div className={styles.identityMeta}>
               {comment.author.username && <span>@{comment.author.username}</span>}
@@ -382,7 +413,7 @@ function CommentItem({
         {comment.deleted ? (
           <p className={styles.removed}>Comentário removido</p>
         ) : editing && currentUser ? (
-          <Composer user={currentUser} initialValue={comment.content} submitLabel="Salvar" onCancel={() => setEditing(false)} onSubmit={edit} />
+          <Composer user={currentUser} frame={authorFrame} frameGradient={authorFrameGradient} initialValue={comment.content} submitLabel="Salvar" onCancel={() => setEditing(false)} onSubmit={edit} />
         ) : (
           <p className={styles.commentText}>{comment.content}</p>
         )}
@@ -405,6 +436,8 @@ function CommentItem({
         {replying && currentUser && (
           <Composer
             user={currentUser}
+            frame={composerFrame}
+            frameGradient={composerFrameGradient}
             autoFocus
             animated
             placeholder={`Responder a @${comment.author.username}…`}
@@ -438,6 +471,9 @@ function CommentItem({
                     isReply
                     equippedFrame={equippedFrame}
                     equippedFont={equippedFont}
+                    equippedAnimation={equippedAnimation}
+                    equippedFrameGradient={equippedFrameGradient}
+                    equippedFontColor={equippedFontColor}
                     rootCommentId={comment.id}
                     onDeleted={(result) => {
                       if (result.id === reply.id) {
@@ -481,8 +517,15 @@ export function Comments({ chapterId }: { chapterId: string }) {
   const { authenticatedUser, authLoading, authToken: token } = useUser();
   const currentUser: User | null = authenticatedUser;
   const { inventory } = useShopInventory(authenticatedUser?.id ?? "demo", authenticatedUser?.username);
-  const equippedFrame = SHOP_ITEMS.find((item) => item.id === inventory.equipped.frame)?.className;
-  const equippedFont = SHOP_ITEMS.find((item) => item.id === inventory.equipped.font)?.className;
+  const frameItem = SHOP_ITEMS.find((item) => item.id === inventory.equipped.frame);
+  const fontStyleItem = SHOP_ITEMS.find((item) => item.id === inventory.equipped.fontStyle);
+  const fontColorItem = SHOP_ITEMS.find((item) => item.id === inventory.equipped.fontColor);
+  const animationItem = SHOP_ITEMS.find((item) => item.id === inventory.equipped.animation);
+  const equippedFrame = frameItem?.className;
+  const equippedFrameGradient = frameItem?.gradient;
+  const equippedFont = fontStyleItem?.className;
+  const equippedAnimation = animationItem?.className;
+  const equippedFontColor = fontColorItem ? { id: fontColorItem.id, gradient: fontColorItem.gradient, color: fontColorItem.color, glow: fontColorItem.glow } : undefined;
   const [comments, setComments] = useState<Comment[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -562,7 +605,7 @@ export function Comments({ chapterId }: { chapterId: string }) {
           <p>Verificando sua sessão…</p>
         </div>
       ) : currentUser ? (
-        <Composer user={currentUser} frame={equippedFrame} onSubmit={createComment} />
+        <Composer user={currentUser} frame={equippedFrame} frameGradient={equippedFrameGradient} onSubmit={createComment} />
       ) : (
         <div className={styles.signInPrompt}>
           <span className={`${styles.avatar} ${styles.avatarFallback} ${styles.small} ${styles.signInIcon}`} aria-hidden="true"><BiChat /></span>
@@ -597,6 +640,9 @@ export function Comments({ chapterId }: { chapterId: string }) {
               token={token}
               equippedFrame={equippedFrame}
               equippedFont={equippedFont}
+              equippedAnimation={equippedAnimation}
+              equippedFrameGradient={equippedFrameGradient}
+              equippedFontColor={equippedFontColor}
               onDeleted={() => {
                 setComments((current) => current.filter((item) => item.id !== comment.id));
                 setTotalCount((count) => Math.max(0, count - 1));

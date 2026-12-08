@@ -1,0 +1,79 @@
+.frame {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  line-height: 0;
+}
+
+.overlay {
+  position: absolute;
+  z-index: 10;
+  top: -10%;
+  left: -10%;
+  display: block;
+  width: 120%;
+  height: 120%;
+  max-width: none;
+  pointer-events: none;
+  object-fit: contain;
+}
+
+.frame[data-avatar-frame="glitchFrame"] > .overlay {
+  top: -17.5%;
+  left: -17.5%;
+  width: 135%;
+  height: 135%;
+}
+
+.frame[data-avatar-frame] > img { border: 0; }
+
+.spin { transform-origin: center; animation: avatarFrameSpin 20s linear infinite; }
+.hue { animation: avatarFrameHue 20s linear infinite; }
+
+.statusFrame::before {
+  position: absolute;
+  z-index: 0;
+  inset: -8.3333%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--status-color) 55deg,
+    transparent 110deg,
+    var(--status-color) 190deg,
+    transparent 250deg,
+    var(--status-color) 330deg,
+    transparent 360deg
+  );
+  content: "";
+  pointer-events: none;
+  animation: avatarFrameStatusRotate 6s linear infinite;
+}
+
+.statusFrame > :not(.overlay) {
+  position: relative;
+  z-index: 1;
+  border: 2px solid var(--status-color);
+  background-color: #222;
+  box-shadow: 0 0 16px var(--status-glow);
+}
+
+.statusFrame[data-disable-glow="true"] > :not(.overlay) { box-shadow: none; }
+
+.frame[data-avatar-frame="statusOfflineFrame"] { --status-color: #969696; --status-glow: rgb(150 150 150 / 55%); }
+.frame[data-avatar-frame="statusOnlineFrame"] { --status-color: #45e045; --status-glow: rgb(69 224 69 / 55%); }
+.frame[data-avatar-frame="statusAvailableFrame"] { --status-color: #4b7af2; --status-glow: rgb(75 122 242 / 55%); }
+.frame[data-avatar-frame="statusBusyFrame"] { --status-color: #f04444; --status-glow: rgb(240 68 68 / 55%); }
+.frame[data-avatar-frame="statusSleepingFrame"] { --status-color: #ffd94e; --status-glow: rgb(255 217 78 / 55%); }
+
+@keyframes avatarFrameSpin { to { transform: rotate(360deg); } }
+@keyframes avatarFrameHue { to { filter: hue-rotate(360deg); } }
+@keyframes avatarFrameStatusRotate { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .statusFrame::before { animation: none; }
+}

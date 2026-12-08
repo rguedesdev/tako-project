@@ -1,5 +1,5 @@
 import { ChapterModel } from "../chapter/model";
-import { CommentLikeModel, CommentModel } from "../comment/model";
+import { ChapterReactionModel } from "../chapter/reaction-model";
 import { GroupModel } from "../group/model";
 import MediaService from "../media/service";
 import { UserModel } from "../user/model";
@@ -24,6 +24,51 @@ class MangaService {
     return mangas.map(MangaService.serialize);
   }
 
+  static async getMangaCatalogPage(args: any, showAdultContent = false) {
+    const limit = Math.min(Math.max(Number(args.limit) || 40, 1), 100);
+    const filter: Record<string, any> = showAdultContent ? {} : { isAdult: { $ne: true } };
+    const conditions: Record<string, unknown>[] = [];
+
+    const search = normalizeMangaTitle(String(args.search ?? ""));
+    if (search) {
+      const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const authorPattern = search.split(/[\s,;]+/).filter(Boolean).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[\\s,;]*");
+      conditions.push({ $or: [
+        { normalizedTitle: { $regex: escaped } },
+        { normalizedAliases: { $regex: escaped } },
+        { mangaka: { $regex: authorPattern, $options: "i" } },
+      ] });
+    }
+    if (Array.isArray(args.genders) && args.genders.length) filter.genders = { $in: args.genders };
+    if (Array.isArray(args.demographics) && args.demographics.length) filter.demographics = { $in: args.demographics };
+
+    if (args.afterTitle != null || args.afterID != null) {
+      if (typeof args.afterTitle !== "string" || !Types.ObjectId.isValid(args.afterID)) {
+        throw graphQLError("Cursor do catálogo inválido.", "BAD_USER_INPUT");
+      }
+      conditions.push({ $or: [
+        { title: { $gt: args.afterTitle } },
+        { title: args.afterTitle, _id: { $gt: new Types.ObjectId(args.afterID) } },
+      ] });
+    }
+    if (conditions.length) filter.$and = conditions;
+
+    const mangas = await MangaModel.find(filter).sort({ title: 1, _id: 1 }).limit(limit).lean();
+    return mangas.map(MangaService.serialize);
+  }
+
+  static async getCatalogFacets(showAdultContent = false) {
+    const filter = showAdultContent ? {} : { isAdult: { $ne: true } };
+    const [genders, demographics] = await Promise.all([
+      MangaModel.distinct("genders", filter),
+      MangaModel.distinct("demographics", filter),
+    ]);
+    return {
+      genders: genders.filter((value): value is string => typeof value === "string" && Boolean(value.trim())).sort((a, b) => a.localeCompare(b, "pt-BR")),
+      demographics: demographics.filter((value): value is string => typeof value === "string" && Boolean(value.trim())).sort((a, b) => a.localeCompare(b, "pt-BR")),
+    };
+  }
+
   static async getManga(id: string, showAdultContent = false) {
     const manga = await MangaModel.findOne({ _id: id, ...(showAdultContent ? {} : { isAdult: { $ne: true } }) }).lean();
     return manga ? MangaService.serialize(manga) : null;
@@ -42,13 +87,12 @@ class MangaService {
   static async getStats(mangaID: string) {
     const rows = await ChapterModel.aggregate([
       { $match: { manga: new Types.ObjectId(mangaID) } },
-      { $lookup: { from: CommentModel.collection.name, localField: "_id", foreignField: "chapter", as: "comments" } },
-      { $lookup: { from: CommentLikeModel.collection.name, localField: "comments._id", foreignField: "comment", as: "commentLikes" } },
+      { $lookup: { from: ChapterReactionModel.collection.name, localField: "_id", foreignField: "chapter", as: "chapterReactions" } },
       { $group: {
         _id: null,
         chapters: { $sum: 1 },
         views: { $sum: { $ifNull: ["$views", 0] } },
-        likes: { $sum: { $size: "$commentLikes" } },
+        likes: { $sum: { $size: { $filter: { input: "$chapterReactions", as: "reaction", cond: { $eq: ["$$reaction.reaction", "LIKE"] } } } } },
       } },
     ]);
     return {
@@ -78,7 +122,7 @@ class MangaService {
 
   static async createManga(rawData: unknown, groupID: string, userID: string) {
     groupID = parseObjectID(groupID, "Grupo");
-    const group = await GroupModel.findOne({ _id: groupID, ownerID: userID });
+    const group = await GroupModel.findOne({ _id: groupID, ownerID: userID, suspended: { $ne: true } });
     if (!group) {
       throw graphQLError("Sem permissão para administrar este grupo.", "FORBIDDEN");
     }
@@ -125,7 +169,7 @@ class MangaService {
         normalizedAliases,
         normalizedTitles: [normalizedTitle, ...normalizedAliases],
         createdByUserID: userID,
-        mangaCover: "",
+        mangaCover: externalData?.imageUrl ?? "",
         officialPublicationStatus: externalData?.publicationStatus ?? "UNKNOWN",
         officialTotalChapters: externalData?.totalChapters ?? null,
         ...(malId ? {
@@ -162,7 +206,7 @@ class MangaService {
   }
 
   static async addToGroup(mangaID: string, groupID: string, userID: string, showAdultContent = false, translationLanguage?: string) {
-    const group = await GroupModel.findOne({ _id: groupID, ownerID: userID });
+    const group = await GroupModel.findOne({ _id: groupID, ownerID: userID, suspended: { $ne: true } });
     if (!group) throw graphQLError("Sem permissão para administrar este grupo.", "FORBIDDEN");
     const manga = await MangaModel.findOne({ _id: mangaID, ...(showAdultContent ? {} : { isAdult: { $ne: true } }) });
     if (!manga) throw graphQLError("Manga não encontrado.", "NOT_FOUND");
@@ -174,7 +218,7 @@ class MangaService {
     return manga;
   }
 
-  static async updateManga(id: string, data: any, userID: string) {
+  static async updateManga(id: string, data: any, userID: string, mediaOwnerID = userID) {
     id = parseObjectID(id, "Obra");
     const [current, user] = await Promise.all([
       MangaModel.findById(id).lean(),
@@ -199,7 +243,11 @@ class MangaService {
 
     const updates: any = {};
     for (const field of ["description", "mangaka", "genders", "demographics", "trackers", "isAdult"]) {
-      if (data[field] !== undefined) updates[field] = data[field];
+      if (data[field] !== undefined) {
+        updates[field] = field === "trackers"
+          ? { ...(current.trackers ?? {}), ...data.trackers }
+          : data[field];
+      }
     }
     if (data.title !== undefined) {
       updates.title = String(data.title).trim();
@@ -223,15 +271,15 @@ class MangaService {
         : data.mangaCoverID;
     const coverChanged = String(nextCover ?? "") !== String(current.mangaCoverID ?? "");
     if (coverChanged && nextCover) {
-      await MediaService.requireAttachable(nextCover, userID, "MANGA_COVER");
-      await MediaService.attach(nextCover, userID, "MANGA_COVER", "MANGA", id);
+      await MediaService.requireAttachable(nextCover, mediaOwnerID, "MANGA_COVER");
+      await MediaService.attach(nextCover, mediaOwnerID, "MANGA_COVER", "MANGA", id);
     }
     if (coverChanged) updates.mangaCoverID = nextCover;
 
     try {
       const result = await MangaModel.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true });
       if (coverChanged && current.mangaCoverID) {
-        await MediaService.orphan(current.mangaCoverID, "MANGA", id);
+        await MediaService.orphanAndDelete(current.mangaCoverID, "MANGA", id);
       }
       return result;
     } catch (error: any) {
@@ -241,41 +289,8 @@ class MangaService {
   }
 
   static async updateGroupManga(groupID: string, mangaID: string, rawData: any, userID: string) {
-    groupID = parseObjectID(groupID, "Grupo");
-    mangaID = parseObjectID(mangaID, "Obra");
-    const allowedFields = new Set(["description", "mangaCoverID"]);
-    if (!rawData || Object.keys(rawData).length === 0 || Object.keys(rawData).some((field) => !allowedFields.has(field))) {
-      throw graphQLError("O grupo pode atualizar apenas a descrição e a capa da obra.", "BAD_USER_INPUT");
-    }
-
-    const [group, relation, current] = await Promise.all([
-      GroupModel.findOne({ _id: groupID, ownerID: userID }).lean(),
-      GroupMangaModel.findOne({ group: groupID, manga: mangaID }),
-      MangaModel.findById(mangaID).lean(),
-    ]);
-    if (!group) throw graphQLError("Grupo não encontrado ou sem permissão.", "FORBIDDEN");
-    if (!relation) throw graphQLError("Esta obra não está relacionada ao grupo.", "NOT_FOUND");
-    if (!current) throw graphQLError("Manga não encontrado.", "NOT_FOUND");
-
-    const data = MangaValidation.updateManga(rawData);
-    const updates: Record<string, unknown> = {};
-    if (data.description !== undefined) updates.descriptionOverride = data.description;
-
-    const nextCover = data.mangaCoverID === undefined ? relation.mangaCoverIDOverride : data.mangaCoverID;
-    const coverChanged = String(nextCover ?? "") !== String(relation.mangaCoverIDOverride ?? "");
-    if (coverChanged && nextCover) {
-      await MediaService.requireAttachable(nextCover, userID, "MANGA_COVER");
-      await MediaService.attach(nextCover, userID, "MANGA_COVER", "GROUP", groupID);
-    }
-    if (coverChanged) updates.mangaCoverIDOverride = nextCover;
-
-    if (Object.keys(updates).length) await GroupMangaModel.updateOne({ _id: relation._id }, { $set: updates }, { runValidators: true });
-    if (coverChanged && relation.mangaCoverIDOverride) await MediaService.orphan(relation.mangaCoverIDOverride, "GROUP", groupID);
-    return {
-      ...current,
-      description: data.description ?? relation.descriptionOverride ?? current.description,
-      mangaCoverID: data.mangaCoverID ?? relation.mangaCoverIDOverride ?? current.mangaCoverID,
-    };
+    void groupID; void mangaID; void rawData; void userID;
+    throw graphQLError("Os dados do manga só podem ser alterados pela administração após a criação. Envie um pedido de alteração para análise.", "FORBIDDEN");
   }
 
   static async getByMangaAndGroup(
@@ -437,7 +452,7 @@ class MangaService {
     const relationByGroup = new Map(relations.map((relation) => [relation.group.toString(), relation]));
     const progressByGroup = new Map(progressRows.map((row) => [row._id.toString(), row]));
     const groupIDs = [...new Set([...relationByGroup.keys(), ...progressByGroup.keys()])];
-    const groups = await GroupModel.find({ _id: { $in: groupIDs } }).lean();
+    const groups = await GroupModel.find({ _id: { $in: groupIDs }, suspended: { $ne: true } }).lean();
 
     return groups.map((group) => {
       const groupID = group._id.toString();
@@ -471,7 +486,7 @@ class MangaService {
   static async getTranslationsForGroup(groupID: string) {
     const groupObjectID = new Types.ObjectId(groupID);
     const [group, relations, progressRows] = await Promise.all([
-      GroupModel.findById(groupObjectID).lean(),
+      GroupModel.findOne({ _id: groupObjectID, suspended: { $ne: true } }).lean(),
       GroupMangaModel.find({ group: groupObjectID }).lean(),
       ChapterModel.aggregate([
         { $match: { group: groupObjectID } },

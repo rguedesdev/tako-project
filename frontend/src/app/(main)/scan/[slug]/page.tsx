@@ -4,12 +4,12 @@ import styles from "./scan.module.css";
 // Componentes
 import { ScanInfo } from "@/components/ScanInfo/page";
 import { MangaCard } from "@/components/MangaCard/page";
-import { getGroup } from "@/lib/catalog";
+import { getGroupBySlug } from "@/lib/catalog";
 import { notFound } from "next/navigation";
 
 async function ScanPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const scan = await getGroup(slug);
+  const scan = await getGroupBySlug(slug);
   if (!scan) notFound();
 
   return (

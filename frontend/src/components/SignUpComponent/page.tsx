@@ -39,12 +39,12 @@ function SignUpComponent({ pageTitle }: { pageTitle: string }) {
   return (
     <section className={styles.authSection} aria-labelledby="signup-title">
       <div className={styles.signUpBox}>
-        <Image className={styles.logo} src="/tako-logo.png" alt="Tako Project" width={519} height={149} priority />
+        <Image className={styles.logo} src="/branding/kraken-mangas-transparent.png" alt="Kraken Mangas" width={916} height={337} priority />
         <h1 id="signup-title" className={styles.signUpTitle}>{pageTitle}</h1>
 
         <form autoComplete="off" onSubmit={handleSubmit(handleSignUp)} noValidate>
           <InputComponent inputLabel="Nome" inputType="text" inputName="name" inputID="name" autoComplete="off" inputPlaceholder="Como devemos chamar você?" maxLength={120} error={errors.name?.message} inputProps={register("name")} required />
-          <InputComponent inputLabel="Username" inputType="text" inputName="username" inputID="username" autoComplete="off" inputPlaceholder="username" minLength={3} maxLength={30} error={errors.username?.message} inputProps={register("username")} required />
+          <InputComponent inputLabel="Nome de usuário" inputType="text" inputName="username" inputID="username" autoComplete="off" inputPlaceholder="Seu nome de usuário" minLength={3} maxLength={30} error={errors.username?.message} inputProps={register("username")} required />
           <InputComponent inputLabel="E-mail" inputType="email" inputName="email" inputID="email" autoComplete="off" inputPlaceholder="email@exemplo.com" maxLength={254} error={errors.email?.message} inputProps={register("email")} required />
           <div className={styles.passwordGrid}>
             <InputComponent inputLabel="Senha" inputType="password" inputName="password" inputID="new-password" autoComplete="off" inputPlaceholder="Mínimo de 8 caracteres" minLength={8} maxLength={120} error={errors.password?.message} inputProps={register("password")} required />

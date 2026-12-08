@@ -2,8 +2,9 @@ const chapterTypeDefs = /* GraphQL */ `
   ### ROOT TYPES ###
   extend type Query {
     chapter(id: ID!): Chapter
-    latestChapters(limit: Int = 40): [Chapter!]!
+    latestChapters(limit: Int = 40, beforeCreatedAt: String, beforeID: ID): [Chapter!]!
     weeklyMostReadMangas(limit: Int = 10): [MangaReadRanking!]!
+    mostReadMangas(period: MangaRankingPeriod!, limit: Int = 50): [MangaReadRanking!]!
     topReaders(period: RankingPeriod = ALL_TIME, limit: Int = 10): [ReaderRanking!]!
     existingChapterNumbers(mangaID: ID!, groupID: ID!): [Float!]!
     readerPinRequests(limit: Int = 20): [ReaderPinRequest!]!
@@ -11,8 +12,9 @@ const chapterTypeDefs = /* GraphQL */ `
 
   extend type Mutation {
     createChapter(mangaID: ID!, groupID: ID!, data: CreateChapterInput!): Chapter!
-    recordChapterView(chapterID: ID!): ChapterViewResult!
-    recordChapterRead(chapterID: ID!): Boolean!
+    reportChapterReadingProgress(chapterID: ID!, pageIndex: Int!): ChapterReadingProgressResult!
+    reportChapterReadSession(chapterID: ID!, pageIndex: Int!, sessionID: ID!): Boolean!
+    setChapterReaction(chapterID: ID!, reaction: ChapterReaction): ChapterReactionResult!
     setReaderNodeOnline(online: Boolean!): Boolean!
     reportChapterPagesToReaderNode(chapterID: ID!, pageIndexes: [Int!]!): Int!
     acknowledgeReaderPinRequests(cids: [String!]!): Int!
@@ -28,6 +30,9 @@ const chapterTypeDefs = /* GraphQL */ `
     pages: [String!]!
     telegramPages: [String!]!
     views: Int!
+    likeCount: Int!
+    dislikeCount: Int!
+    myReaction: ChapterReaction
     chapterType: ChapterType!
     firstChapterID: ID
     mangaInfo: Manga!
@@ -46,10 +51,10 @@ const chapterTypeDefs = /* GraphQL */ `
 
   enum ChapterType { MAIN EXTRA SPECIAL ONESHOT }
 
-  type ChapterViewResult {
-    chapterID: ID!
-    views: Int!
-  }
+  type ChapterReadingProgressResult { rewarded: Boolean!, activeSeconds: Int!, requiredSeconds: Int!, balance: Int }
+
+  enum ChapterReaction { LIKE DISLIKE }
+  type ChapterReactionResult { likeCount: Int!, dislikeCount: Int!, myReaction: ChapterReaction }
 
   type ReaderPinRequest {
     cid: String!
@@ -57,6 +62,7 @@ const chapterTypeDefs = /* GraphQL */ `
   }
 
   enum RankingPeriod { WEEK ALL_TIME }
+  enum MangaRankingPeriod { FORTNIGHT MONTH YEAR ALL_TIME }
   type MangaReadRanking { manga: Manga!, reads: Int! }
   type ReaderRanking { user: User!, chaptersRead: Int! }
 `;

@@ -101,6 +101,7 @@ const profileTrackersSchema = z.object({
 
 const profileUpdateSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome.").max(120).optional(),
+  username: usernameSchema.optional(),
   email: emailSchema.optional(),
   profilePictureID: z.string().regex(/^[a-f\d]{24}$/i, "Imagem de perfil inválida.").nullable().optional(),
   removeProfilePicture: z.boolean().optional(),

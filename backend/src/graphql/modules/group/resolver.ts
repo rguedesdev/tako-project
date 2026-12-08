@@ -12,7 +12,9 @@ import { UserModel } from "../user/model";
 
 const groupResolvers = {
   Query: {
-    groups: async () => GroupService.getGroups(),
+    groups: async (_: unknown, args: any) => args.limit == null
+      ? GroupService.getGroups()
+      : GroupService.getGroupCatalogPage(args),
     group: async (_: any, { id }: any) => GroupService.getGroup(id),
     groupTeamCandidates: (_: unknown, { groupID, search }: { groupID: string; search: string }, context: any) =>
       GroupTeamService.findCandidates(groupID, search, requireAuthenticated(context)),

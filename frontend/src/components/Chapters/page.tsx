@@ -4,9 +4,10 @@ import { GiEvilBook } from "react-icons/gi";
 import { ImMakeGroup } from "react-icons/im";
 
 import type { ChapterListItem } from "@/lib/catalog";
+import { mangaPath } from "@/lib/catalog";
 import styles from "./chapter.module.css";
 
-function Chapters({ mangaId, chapters }: { mangaId: string; chapters: ChapterListItem[] }) {
+function Chapters({ mangaId, mangaTitle, chapters }: { mangaId: string; mangaTitle: string; chapters: ChapterListItem[] }) {
   const grouped = chapters.reduce<Map<number, ChapterListItem[]>>((result, chapter) => {
     const releases = result.get(chapter.chapterNumber) ?? [];
     releases.push(chapter);
@@ -38,7 +39,7 @@ function Chapters({ mangaId, chapters }: { mangaId: string; chapters: ChapterLis
             {releases.map((release) => (
               <div key={release.id} className={styles.releaseWrapper}>
                 <div className={styles.capLine}>
-                  <Link className={styles.capLink} href={`/title/${mangaId}/${release.id}`}>
+                  <Link className={styles.capLink} href={mangaPath({ id: mangaId, title: mangaTitle }, release.id)}>
                     <div className={styles.capTitle}>
                       <span title={release.groupInfo.country}>{release.groupInfo.countryFlag}</span>
                       <span>{release.chapterTitle || `Capítulo ${release.chapterNumber}`}</span>

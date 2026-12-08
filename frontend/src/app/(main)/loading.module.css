@@ -5,7 +5,7 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(ellipse at center, rgb(59 130 246 / 7%), transparent 32%), #101014;
+  background: radial-gradient(ellipse at center, rgb(59 130 246 / 7%), transparent 32%), var(--bg-color);
 }
 
 .spinner {

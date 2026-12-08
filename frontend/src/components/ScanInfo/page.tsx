@@ -14,8 +14,11 @@ import { RiBlueskyLine, RiDiscordLine, RiTelegram2Line, RiVipCrownLine } from "r
 
 import type { Group } from "@/lib/catalog";
 import { MediaImage } from "@/components/MediaImage/page";
+import { AvatarFrame } from "@/components/AvatarFrame/page";
 import { useUser } from "@/context/UserContext";
 import { graphqlRequest } from "@/lib/graphql";
+import { SHOP_ITEMS } from "@/lib/otamart";
+import { useShopInventory } from "@/hooks/useShopInventory";
 import styles from "./scaninfo.module.css";
 
 const socialLabels: Record<string, string> = {
@@ -59,6 +62,27 @@ function isSafeLink(entry: [string, string | null | undefined]): entry is [strin
   }
 }
 
+function TeamMemberCard({ member }: { member: { id: string; userID: string; username: string; profilePicture?: string | null; role: string; isTranslator: boolean; isOwner: boolean } }) {
+  const { inventory } = useShopInventory(member.userID);
+  const frame = SHOP_ITEMS.find((item) => item.id === inventory.equipped.frame)?.className;
+
+  return (
+    <Link className={styles.teamMember} href={`/member/${encodeURIComponent(member.username)}`}>
+      <AvatarFrame frame={frame}>
+        {member.profilePicture ? (
+          <MediaImage className={styles.teamAvatar} source={member.profilePicture} fallback="/placeholders/image-placeholder.svg" alt="" />
+        ) : (
+          <span className={styles.teamAvatarFallback} aria-hidden="true">{member.username.slice(0, 1).toLocaleUpperCase("pt-BR")}</span>
+        )}
+      </AvatarFrame>
+      <span className={styles.teamIdentity}>
+        <strong>@{member.username}{member.isOwner && <RiVipCrownLine aria-hidden="true" />}{member.isTranslator && <MdOutlineGTranslate aria-hidden="true" />}</strong>
+        <span className={styles.teamRole}>{member.role}</span>
+      </span>
+    </Link>
+  );
+}
+
 function ScanInfo({ scan }: { scan: Group }) {
   const { authenticatedUser, authToken } = useUser();
   const router = useRouter();
@@ -83,6 +107,7 @@ function ScanInfo({ scan }: { scan: Group }) {
   const displayMembers = [
     ...(scan.owner ? [{
       id: `owner:${scan.owner.userID}`,
+      userID: scan.owner.userID,
       username: scan.owner.username,
       name: scan.owner.name,
       profilePicture: scan.owner.profilePicture,
@@ -92,6 +117,7 @@ function ScanInfo({ scan }: { scan: Group }) {
     }] : []),
     ...(scan.teamMembers ?? []).map((member) => ({
       id: member.id,
+      userID: member.userID,
       username: member.username,
       name: member.name,
       profilePicture: member.profilePicture,
@@ -100,7 +126,6 @@ function ScanInfo({ scan }: { scan: Group }) {
       isOwner: false,
     })),
   ];
-
   useEffect(() => {
     if (!claimOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -173,7 +198,7 @@ function ScanInfo({ scan }: { scan: Group }) {
     <section className={styles.scanInfoContainer}>
       <div>
         <div className={styles.scanWrapper}>
-          <MediaImage className={styles.scanPicture} source={scan.groupImage} fallback="/group-placeholder.svg" alt={`Imagem da ${scan.name}`} />
+          <MediaImage className={styles.scanPicture} source={scan.groupImage} fallback="/placeholders/group-placeholder.svg" alt={`Imagem da ${scan.name}`} />
         </div>
         <div className={styles.btnWrapper}>
           <button className={`${styles.btnFollow} ${followed ? styles.following : ""}`} disabled={!authenticatedUser || followBusy} onClick={() => void toggleFollow()} aria-pressed={followed} aria-label={followed ? "Deixar de seguir a scan" : authenticatedUser ? "Seguir scan" : "Entre para seguir"}>
@@ -195,7 +220,7 @@ function ScanInfo({ scan }: { scan: Group }) {
             <div className={styles.stat}><span className={styles.statIcon}><HiOutlineBookOpen /></span><span className={styles.statValue}>{scan.stats.mangas.toLocaleString("pt-BR")}</span><span className={styles.statLabel}>{scan.stats.mangas === 1 ? "Manga" : "Mangas"}</span></div>
             <div className={styles.stat}><span className={styles.statIcon}><BiHash /></span><span className={styles.statValue}>{scan.stats.chapters.toLocaleString("pt-BR")}</span><span className={styles.statLabel}>{scan.stats.chapters === 1 ? "Capítulo" : "Capítulos"}</span></div>
             <div className={styles.stat}><span className={styles.statIcon}><FaArrowTrendUp /></span><span className={styles.statValue}>{scan.stats.views.toLocaleString("pt-BR")}</span><span className={styles.statLabel}>{scan.stats.views === 1 ? "Visualização" : "Visualizações"}</span></div>
-            <div className={styles.stat}><span className={styles.statIcon}><BiLike /></span><span className={styles.statValue}>{scan.stats.likes.toLocaleString("pt-BR")}</span><span className={styles.statLabel}>{scan.stats.likes === 1 ? "Like" : "Likes"}</span></div>
+            <div className={styles.stat}><span className={styles.statIcon}><BiLike /></span><span className={styles.statValue}>{scan.stats.likes.toLocaleString("pt-BR")}</span><span className={styles.statLabel}>{scan.stats.likes <= 1 ? "Like" : "Likes"}</span></div>
           </div>
         </div>
         {links.length > 0 && (
@@ -214,19 +239,7 @@ function ScanInfo({ scan }: { scan: Group }) {
           <div className={styles.teamContainer}>
             <h3 className={styles.teamTitle}><MdOutlineGroups aria-hidden="true" /> Equipe da scan</h3>
             <div className={styles.teamMembers}>
-              {displayMembers.map((member) => (
-                <Link className={styles.teamMember} href={`/member/${encodeURIComponent(member.username)}`} key={member.id}>
-                  {member.profilePicture ? (
-                    <MediaImage className={styles.teamAvatar} source={member.profilePicture} fallback="/image-placeholder.svg" alt="" />
-                  ) : (
-                    <span className={styles.teamAvatarFallback} aria-hidden="true">{member.username.slice(0, 1).toLocaleUpperCase("pt-BR")}</span>
-                  )}
-                  <span className={styles.teamIdentity}>
-                    <strong>@{member.username}{member.isOwner && <RiVipCrownLine aria-hidden="true" />}{member.isTranslator && <MdOutlineGTranslate aria-hidden="true" />}</strong>
-                    <span className={styles.teamRole}>{member.role}</span>
-                  </span>
-                </Link>
-              ))}
+              {displayMembers.map((member) => <TeamMemberCard key={member.id} member={member} />)}
             </div>
           </div>
         ) : null}

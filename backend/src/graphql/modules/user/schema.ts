@@ -1,6 +1,8 @@
 const userTypeDefs = /* GraphQL */ `
   type Query {
     me: User
+    myShopInventory: ShopInventory!
+    publicShopStyle(userID: ID!): PublicShopStyle!
     usernameAvailable(username: String!): Boolean!
     emailAvailable(email: String!): Boolean!
     user(username: String!): User
@@ -11,6 +13,8 @@ const userTypeDefs = /* GraphQL */ `
     signIn(data: SignInInput!): AuthPayload!
     updateMyProfile(data: UpdateProfileInput!): User!
     toggleUserFollow(userID: ID!): UserFollowResult!
+    purchaseShopItem(itemID: ID!): ShopInventory!
+    setShopItemEquipped(itemID: ID, type: ShopItemType!, equipped: Boolean!): ShopInventory!
   }
 
   enum UserPlan {
@@ -18,6 +22,12 @@ const userTypeDefs = /* GraphQL */ `
     PREMIUM
     VIP
   }
+
+  enum ShopItemType { fontStyle fontColor animation frame }
+  type ShopTransaction { id: ID!, type: String!, amount: Int!, description: String!, itemId: String, createdAt: String! }
+  type ShopEquippedItems { fontStyle: String, fontColor: String, animation: String, frame: String }
+  type ShopInventory { balance: Int!, ownedItemIds: [String!]!, equipped: ShopEquippedItems!, transactions: [ShopTransaction!]! }
+  type PublicShopStyle { equipped: ShopEquippedItems! }
 
   enum AccountType {
     MEMBER
@@ -120,6 +130,7 @@ const userTypeDefs = /* GraphQL */ `
   input UserTrackersInput { myanimelist: String anilist: String animeplanet: String anidb: String }
   input UpdateProfileInput {
     name: String
+    username: String
     email: String
     profilePictureID: ID
     removeProfilePicture: Boolean

@@ -2,7 +2,8 @@ const mangaTypeDefs = /* GraphQL */ `
   ### ROOT TYPES ###
 
   extend type Query {
-    mangas: [Manga!]!
+    mangas(limit: Int, afterTitle: String, afterID: ID, search: String, genders: [String!], demographics: [String!]): [Manga!]!
+    mangaCatalogFacets: MangaCatalogFacets!
     manga(id: ID!): Manga
     searchMangas(query: String!, limit: Int = 8): [Manga!]!
     searchJikanMangas(query: String!, limit: Int = 8): [JikanMangaCandidate!]!
@@ -15,6 +16,7 @@ const mangaTypeDefs = /* GraphQL */ `
     createManga(groupID: ID!, data: CreateMangaInput!): Manga!
     updateManga(id: ID!, data: UpdateMangaInput!): Manga!
     updateGroupManga(groupID: ID!, mangaID: ID!, data: UpdateGroupMangaInput!): Manga!
+    createMangaChangeRequest(groupID: ID!, mangaID: ID!, changes: MangaChangeRequestInput!): MangaChangeRequest!
     addMangaToGroup(mangaID: ID!, groupID: ID!, translationLanguage: String): Manga!
     linkMangaExternalMetadata(mangaID: ID!, malId: Int!): Manga!
     syncMangaExternalMetadata(mangaID: ID!): Manga!
@@ -43,6 +45,8 @@ const mangaTypeDefs = /* GraphQL */ `
     inMyLibrary: Boolean!
     chapters: [Chapter!]!
   }
+
+  type MangaCatalogFacets { genders: [String!]! demographics: [String!]! }
 
   ### AUX TYPES ###
   type MangaTrackers {
@@ -82,6 +86,36 @@ const mangaTypeDefs = /* GraphQL */ `
     statusOverrideAt: String
   }
 
+  enum MangaChangeRequestStatus { PENDING PROCESSING APPROVED REJECTED }
+  type MangaChangeRequest {
+    id: ID!
+    mangaID: ID!
+    mangaTitle: String!
+    groupID: ID!
+    groupName: String!
+    requesterName: String!
+    requesterUsername: String!
+    requesterID: ID!
+    changes: MangaChangeRequestData!
+    reason: String
+    status: MangaChangeRequestStatus!
+    createdAt: String
+    reviewNote: String
+  }
+  type MangaChangeRequestData {
+    title: String
+    aliases: [String!]
+    description: String
+    mangaka: String
+    genders: [String!]
+    demographics: [String!]
+    trackers: MangaTrackers
+    trackerFields: [String!]!
+    isAdult: Boolean
+    mangaCoverID: ID
+    removeCover: Boolean
+  }
+
   type JikanMangaCandidate {
     malId: Int!
     title: String!
@@ -117,6 +151,17 @@ const mangaTypeDefs = /* GraphQL */ `
   }
   input UpdateMangaInput { mangaCoverID: ID removeCover: Boolean title: String description: String mangaka: String genders: [String!] demographics: [String!] aliases: [String!] trackers: TrackersInput isAdult: Boolean }
   input UpdateGroupMangaInput { mangaCoverID: ID description: String }
+  input MangaChangeRequestInput {
+    aliases: [String!]
+    description: String
+    mangaka: String
+    genders: [String!]
+    demographics: [String!]
+    trackers: TrackersInput
+    isAdult: Boolean
+    mangaCoverID: ID
+    removeCover: Boolean
+  }
 
   ### AUX INPUTS ###
   input TrackersInput {

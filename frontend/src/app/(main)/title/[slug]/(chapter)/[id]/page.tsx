@@ -5,7 +5,7 @@ import styles from "./chapter.module.css";
 import { Comments } from "@/components/Comments/page";
 import { MangaChapter } from "@/components/MangaChapter/page";
 import { SimulatedAd } from "@/components/SimulatedAd/page";
-import { getChapter, getChaptersByManga } from "@/lib/catalog";
+import { getChapter, getChaptersByManga, mangaPath, mangaSlug } from "@/lib/catalog";
 import { notFound } from "next/navigation";
 
 async function ChapterPage({
@@ -14,8 +14,9 @@ async function ChapterPage({
   params: Promise<{ slug: string; id: string }>;
 }) {
   const { slug, id } = await params;
-  const [chapter, chapters] = await Promise.all([getChapter(id), getChaptersByManga(slug)]);
-  if (!chapter || chapter.manga !== slug) notFound();
+  const chapter = await getChapter(id);
+  if (!chapter || mangaSlug(chapter.mangaInfo.title) !== slug) notFound();
+  const chapters = await getChaptersByManga(chapter.manga);
 
   const lowerNumbers = chapters.filter((item) => item.chapterNumber < chapter.chapterNumber);
   const higherNumbers = chapters.filter((item) => item.chapterNumber > chapter.chapterNumber);

@@ -9,7 +9,7 @@ import {
   isAuthStorageKey,
   saveAuthToken,
 } from "@/lib/auth";
-import { graphqlRequest } from "@/lib/graphql";
+import { GraphQLRequestError, graphqlRequest } from "@/lib/graphql";
 
 type Subscription = {
   plan: "FREE" | "PREMIUM" | "VIP";
@@ -49,22 +49,27 @@ const AUTH_USER_FIELDS = `
 `;
 
 function useAuth() {
-  const [authenticatedUser, setAuthenticatedUser] = useState<AuthenticatedUser | null>(null);
+  const [authenticatedUser, setAuthenticatedUser] =
+    useState<AuthenticatedUser | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const router = useRouter();
 
-  const logout = useCallback((redirect = true) => {
-    clearAuthToken();
-    setAuthToken(null);
-    setAuthenticatedUser(null);
-    setAuthLoading(false);
-    if (redirect) router.replace("/");
-  }, [router]);
+  const logout = useCallback(
+    (redirect = true) => {
+      clearAuthToken();
+      setAuthToken(null);
+      setAuthenticatedUser(null);
+      setAuthLoading(false);
+      if (redirect) router.replace("/");
+    },
+    [router],
+  );
 
   useEffect(() => {
     let active = true;
     let restoreID = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
     async function restoreSession() {
       const currentRestoreID = ++restoreID;
@@ -79,7 +84,7 @@ function useAuth() {
         return;
       }
 
-      if (active) setAuthLoading(true);
+      let retrying = false;
       try {
         const { me } = await graphqlRequest<{ me: AuthenticatedUser }>(
           `query RestoreSession { me { ${AUTH_USER_FIELDS} } }`,
@@ -91,10 +96,20 @@ function useAuth() {
           setAuthToken(token);
           setAuthenticatedUser(me);
         }
-      } catch {
-        if (active && currentRestoreID === restoreID) logout(false);
+      } catch (error) {
+        if (!active || currentRestoreID !== restoreID) return;
+        if (
+          error instanceof GraphQLRequestError &&
+          error.code === "UNAUTHENTICATED"
+        ) {
+          logout(false);
+        } else {
+          retrying = true;
+          retryTimer = setTimeout(() => void restoreSession(), 2_000);
+        }
       } finally {
-        if (active && currentRestoreID === restoreID) setAuthLoading(false);
+        if (!retrying && active && currentRestoreID === restoreID)
+          setAuthLoading(false);
       }
     }
 
@@ -106,6 +121,7 @@ function useAuth() {
     window.addEventListener("storage", handleStorage);
     return () => {
       active = false;
+      if (retryTimer) clearTimeout(retryTimer);
       window.removeEventListener("storage", handleStorage);
     };
   }, [logout]);
@@ -117,7 +133,10 @@ function useAuth() {
     setAuthLoading(false);
     router.replace(redirectTo);
   }
-  const updateAuthenticatedUser = useCallback((user: AuthenticatedUser) => setAuthenticatedUser(user), []);
+  const updateAuthenticatedUser = useCallback(
+    (user: AuthenticatedUser) => setAuthenticatedUser(user),
+    [],
+  );
 
   async function signIn(login: string, password: string, redirectTo = "/") {
     const { signIn: payload } = await graphqlRequest<{ signIn: AuthPayload }>(

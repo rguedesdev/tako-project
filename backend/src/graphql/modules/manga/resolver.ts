@@ -1,14 +1,21 @@
 import MangaService from "./service";
 import { requireAuthenticated } from "../../../services/auth/authorization";
 import MediaService from "../media/service";
-import { GroupMangaModel } from "./group-manga-model";
 import { getViewerAccess } from "../../../services/auth/viewer-access";
 import { selectionHasField } from "../../selection";
 import MangaLibraryService from "../user/library-service";
+import { MangaChangeRequestService } from "./manga-change-request-service";
 
 const mangaResolvers = {
   Query: {
-    mangas: async (_:unknown,__:unknown,context:any) => MangaService.getMangas((await getViewerAccess(context)).showAdultContent),
+    mangas: async (_:unknown,args:any,context:any) => {
+      const showAdultContent = (await getViewerAccess(context)).showAdultContent;
+      return args.limit == null
+        ? MangaService.getMangas(showAdultContent)
+        : MangaService.getMangaCatalogPage(args, showAdultContent);
+    },
+    mangaCatalogFacets: async (_: unknown, __: unknown, context: any) =>
+      MangaService.getCatalogFacets((await getViewerAccess(context)).showAdultContent),
     myLibrary: async (_: unknown, __: unknown, context: any) => {
       const access = await getViewerAccess(context);
       return MangaLibraryService.list(requireAuthenticated(context), access.showAdultContent);
@@ -46,6 +53,8 @@ const mangaResolvers = {
     },
     updateManga: (_:unknown,{id,data}:any,context:any)=>MangaService.updateManga(id,data,requireAuthenticated(context)),
     updateGroupManga: (_:unknown,{groupID,mangaID,data}:any,context:any)=>MangaService.updateGroupManga(groupID,mangaID,data,requireAuthenticated(context)),
+    createMangaChangeRequest: (_: unknown, { groupID, mangaID, changes }: any, context: any) =>
+      MangaChangeRequestService.create(requireAuthenticated(context), groupID, mangaID, changes),
     addMangaToGroup: async (_:unknown,{mangaID,groupID,translationLanguage}:any,context:any)=>MangaService.addToGroup(mangaID,groupID,requireAuthenticated(context),(await getViewerAccess(context)).showAdultContent,translationLanguage),
     linkMangaExternalMetadata: (_: unknown, { mangaID, malId }: { mangaID: string; malId: number }, context: any) =>
       MangaService.linkExternalMetadata(mangaID, malId, requireAuthenticated(context)),
@@ -73,22 +82,11 @@ const mangaResolvers = {
     isAdult: (manga:any)=>manga.isAdult===true,
     mangaCover: async (manga:any)=>{
       if (manga.mangaCoverID) return (await MediaService.getReady(manga.mangaCoverID))?.url ?? null;
-      if (manga.mangaCover) return manga.mangaCover;
-      const relation = await GroupMangaModel.findOne({ manga: manga._id ?? manga.id, mangaCoverIDOverride: { $ne: null } })
-        .sort({ updatedAt: -1 })
-        .select("mangaCoverIDOverride")
-        .lean();
-      return relation?.mangaCoverIDOverride
-        ? (await MediaService.getReady(relation.mangaCoverIDOverride))?.url ?? null
-        : null;
+      return manga.mangaCover || null;
     },
     mangaCoverMedia: async (manga:any)=>{
       if (manga.mangaCoverID) return MediaService.getReady(manga.mangaCoverID);
-      const relation = await GroupMangaModel.findOne({ manga: manga._id ?? manga.id, mangaCoverIDOverride: { $ne: null } })
-        .sort({ updatedAt: -1 })
-        .select("mangaCoverIDOverride")
-        .lean();
-      return relation?.mangaCoverIDOverride ? MediaService.getReady(relation.mangaCoverIDOverride) : null;
+      return null;
     },
   },
 };

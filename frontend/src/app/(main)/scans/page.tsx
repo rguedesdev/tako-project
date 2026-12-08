@@ -3,10 +3,10 @@ import { ScansCard } from "@/components/ScanCard/page";
 
 // Style Sheet CSS
 import styles from "./scans.module.css";
-import { getGroups } from "@/lib/catalog";
+import { getGroupCatalogPage } from "@/lib/catalog";
 
 async function ScansPage() {
-  const { scans, loadError } = await getGroups()
+  const { scans, loadError } = await getGroupCatalogPage(30)
     .then((loadedScans) => ({ scans: loadedScans, loadError: false }))
     .catch((error) => {
       console.error("Falha ao carregar scans:", error);
@@ -15,7 +15,7 @@ async function ScansPage() {
   return (
     <div className={styles.page}>
       <main className={styles.scansContainers}>
-        <ScansCard scans={scans} loadError={loadError} />
+        <ScansCard scans={scans} initialHasMore={scans.length === 30} loadError={loadError} />
       </main>
     </div>
   );

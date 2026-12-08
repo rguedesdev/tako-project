@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 import { MediaImage } from "@/components/MediaImage/page";
-import type { LatestChapter } from "@/lib/catalog";
+import { mangaPath, type LatestChapter } from "@/lib/catalog";
 import styles from "./release-carousel.module.css";
 
 function ReleaseCarousel({ chapters }: { chapters: LatestChapter[] }) {
@@ -48,9 +48,9 @@ function ReleaseCarousel({ chapters }: { chapters: LatestChapter[] }) {
           <p className={styles.group}>Publicado por <strong>{active.groupInfo.name}</strong></p>
           <div className={styles.actions}>
             {active.firstChapterID
-              ? <Link className={styles.cta} href={`/title/${active.manga}/${active.firstChapterID}`}>Ler agora <FiChevronRight aria-hidden="true" /></Link>
+              ? <Link className={styles.cta} href={mangaPath({ id: active.manga, title: active.mangaInfo.title }, active.firstChapterID)}>Ler agora <FiChevronRight aria-hidden="true" /></Link>
               : <span className={`${styles.cta} ${styles.ctaDisabled}`} aria-disabled="true">Capítulo 1 indisponível</span>}
-            <Link className={styles.detailsCta} href={`/title/${active.manga}`}>Ver detalhes</Link>
+            <Link className={styles.detailsCta} href={mangaPath({ id: active.manga, title: active.mangaInfo.title })}>Ver detalhes</Link>
           </div>
         </div>
       </div>

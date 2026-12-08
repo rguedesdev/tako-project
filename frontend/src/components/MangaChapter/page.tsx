@@ -2,25 +2,34 @@
 
 import Link from "next/link";
 import { MdArrowBackIosNew, MdArrowForwardIos, MdList } from "react-icons/md";
+import { BiDislike, BiLike } from "react-icons/bi";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FiBookOpen,
-  FiMaximize2,
-  FiMinimize2,
 } from "react-icons/fi";
 import {
   TbArrowAutofitDown,
   TbArrowAutofitLeft,
   TbArrowAutofitRight,
+  TbArrowsMaximize,
+  TbArrowsMinimize,
 } from "react-icons/tb";
 
 import { useUser } from "@/context/UserContext";
-import { recordChapterRead, recordChapterView, reportChapterPagesToReaderNode, type ChapterDetail } from "@/lib/catalog";
+import { useToast } from "@/context/ToastContext";
+import { graphqlRequest } from "@/lib/graphql";
+import { mangaPath, reportChapterPagesToReaderNode, reportChapterReadSession, reportChapterReadingProgress, type ChapterDetail } from "@/lib/catalog";
 import { buildMediaCandidates, MediaImage } from "@/components/MediaImage/page";
 import styles from "./mangachapter.module.css";
 
 type ReaderMode = "swap" | "scroll";
 type ReadingDirection = "rtl" | "ltr";
+
+function createReadSessionID() {
+  return typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
 
 function MangaChapter({
   chapter,
@@ -35,19 +44,29 @@ function MangaChapter({
     () => chapter.pages.filter(Boolean),
     [chapter.pages],
   );
-  const recordedChapterID = useRef<string | null>(null);
-  const recordedReadKey = useRef<string | null>(null);
+  const readerSessionID = useRef("");
+  const readerSessionChapterID = useRef<string | null>(null);
+  const reportedReadSessionPage = useRef<string | null>(null);
+  const readingProgressPending = useRef(false);
   const reportedReaderPages = useRef(new Set<string>());
   const readerRetryTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const preloadImages = useRef<HTMLImageElement[]>([]);
   const readerRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLElement>(null);
   const { authToken, authenticatedUser } = useUser();
+  const { showToast } = useToast();
+  const [reaction, setReaction] = useState<"LIKE" | "DISLIKE" | null>(chapter.myReaction);
+  const [likeCount, setLikeCount] = useState(chapter.likeCount);
+  const [dislikeCount, setDislikeCount] = useState(chapter.dislikeCount);
+  const [reactionPending, setReactionPending] = useState(false);
   const readerUserID = authenticatedUser?.id;
   const [isWide, setIsWide] = useState(false);
   const [pageAspectRatio, setPageAspectRatio] = useState(0.72);
   const [currentPage, setCurrentPage] = useState(0);
+  const [scrollPageRatios, setScrollPageRatios] = useState<Record<number, number>>({});
+  const [viewportHeight, setViewportHeight] = useState(0);
   const [pageFrame, setPageFrame] = useState({ width: 648, height: 900 });
   const [mode, setMode] = useState<ReaderMode>("swap");
   const [direction, setDirection] = useState<ReadingDirection>("rtl");
@@ -57,8 +76,50 @@ function MangaChapter({
   const [progressVisible, setProgressVisible] = useState(false);
   const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastProgressPage = useRef({ chapterID: chapter.id, page: currentPage });
-  const titleHref = `/title/${chapter.manga}`;
+  const titleHref = mangaPath(chapter.mangaInfo);
   const progress = ((currentPage + 1) / pages.length) * 100;
+  const visualProgress = direction === "rtl" ? 100 - progress : progress;
+
+  useEffect(() => {
+    const updateViewportHeight = () => setViewportHeight(window.innerHeight);
+    updateViewportHeight();
+    window.addEventListener("resize", updateViewportHeight);
+    return () => window.removeEventListener("resize", updateViewportHeight);
+  }, []);
+
+  function getScrollPageWidth(ratio: number) {
+    const canvas = canvasRef.current;
+    if (!canvas || !viewportHeight) return undefined;
+    const canvasStyle = window.getComputedStyle(canvas);
+    const horizontalPadding = parseFloat(canvasStyle.paddingLeft) + parseFloat(canvasStyle.paddingRight);
+    const verticalPadding = parseFloat(canvasStyle.paddingTop) + parseFloat(canvasStyle.paddingBottom);
+    const availableWidth = Math.max(240, canvas.clientWidth - horizontalPadding);
+    const canvasHeight = isFullscreen ? viewportHeight : Math.max(710, viewportHeight + 36);
+    const availableHeight = Math.max(260, isFullscreen ? canvasHeight : canvasHeight - verticalPadding);
+    const maxWidth = isFullscreen ? availableWidth : ratio > 0.8 ? 1300 : 900;
+    return Math.min(maxWidth, availableWidth, availableHeight * ratio);
+  }
+
+  async function setChapterReaction(nextReaction: "LIKE" | "DISLIKE") {
+    if (!authToken || reactionPending) return;
+    setReactionPending(true);
+    try {
+      const data = await graphqlRequest<{ setChapterReaction: { likeCount: number; dislikeCount: number; myReaction: "LIKE" | "DISLIKE" | null } }>(
+        `mutation SetChapterReaction($chapterID: ID!, $reaction: ChapterReaction) {
+          setChapterReaction(chapterID: $chapterID, reaction: $reaction) { likeCount dislikeCount myReaction }
+        }`,
+        { chapterID: chapter.id, reaction: reaction === nextReaction ? null : nextReaction },
+        authToken,
+      );
+      setReaction(data.setChapterReaction.myReaction);
+      setLikeCount(data.setChapterReaction.likeCount);
+      setDislikeCount(data.setChapterReaction.dislikeCount);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Não foi possível registrar sua avaliação.", "error");
+    } finally {
+      setReactionPending(false);
+    }
+  }
 
   const revealReaderControls = useCallback(() => {
     if (!isFullscreen) return;
@@ -108,14 +169,8 @@ function MangaChapter({
   }, [chapter.id]);
 
   useEffect(() => {
-    if (recordedChapterID.current === chapter.id) return;
-    recordedChapterID.current = chapter.id;
-    void recordChapterView(chapter.id).catch(() => undefined);
-  }, [chapter.id]);
-
-  useEffect(() => {
     const primaryUrls = pages.map((page, index) =>
-      buildMediaCandidates(page, "/ipfs-unavailable.svg", chapter.telegramPages?.[index])[0],
+      buildMediaCandidates(page, "/placeholders/ipfs-unavailable.svg", chapter.telegramPages?.[index])[0],
     );
     const backupUrls = pages.map((_, index) => chapter.telegramPages?.[index] ?? null);
     const pageByUrl = new Map<string, number>();
@@ -175,14 +230,56 @@ function MangaChapter({
   }, [chapter.id, chapter.telegramPages, pages, reportPagesToReaderNode]);
 
   useEffect(() => {
-    if (!authToken || !readerUserID || !pages.length || currentPage < pages.length - 1) return;
-    const readKey = `${readerUserID}:${chapter.id}`;
-    if (recordedReadKey.current === readKey) return;
-    recordedReadKey.current = readKey;
-    void recordChapterRead(chapter.id, authToken).catch(() => {
-      if (recordedReadKey.current === readKey) recordedReadKey.current = null;
-    });
-  }, [chapter.id, authToken, readerUserID, currentPage, pages.length]);
+    if (readerSessionChapterID.current === chapter.id) return;
+    readerSessionChapterID.current = chapter.id;
+    readerSessionID.current = createReadSessionID();
+    reportedReadSessionPage.current = null;
+  }, [chapter.id]);
+
+  useEffect(() => {
+    if (!pages.length) return;
+    let active = true;
+    let pending = false;
+    const reportCompletion = async () => {
+      const sessionID = readerSessionID.current;
+      const reportKey = `${sessionID}:${currentPage}`;
+      if (!active || pending || !sessionID || reportedReadSessionPage.current === reportKey) return;
+      pending = true;
+      try {
+        await reportChapterReadSession(chapter.id, currentPage, sessionID, authToken);
+        if (active) reportedReadSessionPage.current = reportKey;
+      } catch {
+        // Retry while this page remains open.
+      } finally {
+        pending = false;
+      }
+    };
+    void reportCompletion();
+    const timer = window.setInterval(() => void reportCompletion(), 15_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [chapter.id, authToken, currentPage, pages.length]);
+
+  useEffect(() => {
+    if (!authToken || !readerUserID || !pages.length) return;
+    let active = true;
+    const reportProgress = async () => {
+      if (!active || document.visibilityState !== "visible" || readingProgressPending.current) return;
+      readingProgressPending.current = true;
+      try {
+        const result = await reportChapterReadingProgress(chapter.id, currentPage, authToken);
+        if (!active || !result.rewarded) return;
+        window.dispatchEvent(new Event("tako:shop-inventory-updated"));
+        showToast("Leitura concluída! Você ganhou 1 ponto.", "success");
+      } catch {
+        // The reader will retry on the next visible-page heartbeat.
+      } finally {
+        readingProgressPending.current = false;
+      }
+    };
+    void reportProgress();
+    const timer = window.setInterval(() => void reportProgress(), 15_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [chapter.id, authToken, readerUserID, currentPage, pages.length, showToast]);
 
   useEffect(() => {
     const saved = localStorage.getItem("readerMode");
@@ -324,9 +421,18 @@ function MangaChapter({
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (mode === "scroll") return;
       const target = event.target as HTMLElement | null;
       if (target?.matches("input, textarea, select, [contenteditable='true']")) return;
+      if (mode === "scroll") {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        const pageDelta = event.key === "ArrowDown" ? 1 : -1;
+        const targetPage = Math.max(0, Math.min(currentPage + pageDelta, pages.length - 1));
+        canvasRef.current
+          ?.querySelector<HTMLElement>(`[data-reader-page="${targetPage}"]`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         turnLeft();
@@ -338,7 +444,7 @@ function MangaChapter({
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mode, turnLeft, turnRight]);
+  }, [currentPage, mode, pages.length, turnLeft, turnRight]);
 
   function changeMode(nextMode: ReaderMode) {
     setMode(nextMode);
@@ -371,6 +477,14 @@ function MangaChapter({
       ref={readerRef}
       onMouseMove={revealReaderControls}
       onTouchStart={revealReaderControls}
+      onClick={(event) => {
+        if (!isFullscreen || !controlsVisible) return;
+        const target = event.target as Node;
+        if (toolbarRef.current?.contains(target) || footerRef.current?.contains(target)) return;
+        setControlsVisible(false);
+        if (controlsTimer.current) clearTimeout(controlsTimer.current);
+        controlsTimer.current = null;
+      }}
       aria-labelledby="chapter-heading"
     >
       <header className={styles.readerHeader}>
@@ -420,7 +534,7 @@ function MangaChapter({
         </div>
 
         <button className={styles.fullscreenButton} onClick={toggleFullscreen} aria-label={isFullscreen ? "Sair da tela cheia" : "Ler em tela cheia"}>
-          {isFullscreen ? <FiMinimize2 /> : <FiMaximize2 />}
+          {isFullscreen ? <TbArrowsMinimize /> : <TbArrowsMaximize />}
           <span>{isFullscreen ? "Sair" : "Tela cheia"}</span>
         </button>
 
@@ -435,7 +549,7 @@ function MangaChapter({
             <MediaImage
               key={pages[currentPage]}
               className={styles.mangaPage}
-              fallback="/ipfs-unavailable.svg"
+              fallback="/placeholders/ipfs-unavailable.svg"
               onLoad={(event) => {
                 if (!event.currentTarget.currentSrc.includes("ipfs-unavailable.svg")) reportPagesToReaderNode([currentPage]);
                 const ratio = event.currentTarget.naturalWidth / event.currentTarget.naturalHeight;
@@ -450,34 +564,46 @@ function MangaChapter({
         ) : (
           <div className={styles.pageStack}>
             {pages.map((page, index) => (
-              <figure className={styles.scrollPage} data-reader-page={index} key={page}>
-                <span>Página {index + 1}</span>
-                <MediaImage source={page} backupSource={chapter.telegramPages?.[index]} fallback="/ipfs-unavailable.svg" onLoad={(event) => { if (!event.currentTarget.currentSrc.includes("ipfs-unavailable.svg")) reportPagesToReaderNode([index]); }} alt={`Página ${index + 1} do capítulo ${chapter.chapterNumber}`} />
+              <figure className={`${styles.scrollPage} ${(scrollPageRatios[index] ?? 0.72) > 0.8 ? styles.wideScrollPage : ""}`} style={{ width: getScrollPageWidth(scrollPageRatios[index] ?? 0.72) }} data-reader-page={index} key={page}>
+                <MediaImage source={page} backupSource={chapter.telegramPages?.[index]} fallback="/placeholders/ipfs-unavailable.svg" onLoad={(event) => {
+                  if (!event.currentTarget.currentSrc.includes("ipfs-unavailable.svg")) reportPagesToReaderNode([index]);
+                  const image = event.currentTarget;
+                  const ratio = image.naturalWidth / image.naturalHeight;
+                  if (Number.isFinite(ratio) && ratio > 0) setScrollPageRatios((current) => current[index] === ratio ? current : { ...current, [index]: ratio });
+                }} alt={`Página ${index + 1} do capítulo ${chapter.chapterNumber}`} />
               </figure>
             ))}
           </div>
         )}
       </div>
 
-      <footer className={styles.readerFooter}>
+      <footer className={styles.readerFooter} ref={footerRef}>
         <div>
           <span>Você chegou ao fim</span>
           <strong>Capítulo {chapter.chapterNumber} concluído</strong>
         </div>
+        <div className={styles.chapterReactions} aria-label="Avalie este capítulo">
+          <button type="button" className={`${reaction === "LIKE" ? styles.reactionActive : ""} ${reactionPending ? styles.reactionPending : ""}`} onClick={() => void setChapterReaction("LIKE")} disabled={!authToken} aria-disabled={reactionPending} title={authToken ? "Curtir capítulo" : "Entre para curtir"} aria-pressed={reaction === "LIKE"}>
+            <BiLike aria-hidden="true" /><span>{likeCount}</span>
+          </button>
+          <button type="button" className={`${reaction === "DISLIKE" ? styles.reactionActive : ""} ${reactionPending ? styles.reactionPending : ""}`} onClick={() => void setChapterReaction("DISLIKE")} disabled={!authToken} aria-disabled={reactionPending} title={authToken ? "Não gostei deste capítulo" : "Entre para avaliar"} aria-pressed={reaction === "DISLIKE"}>
+            <BiDislike aria-hidden="true" /><span>{dislikeCount}</span>
+          </button>
+        </div>
         <nav className={styles.chapterNavigation} aria-label="Navegação entre capítulos">
-          {previousChapterId && <Link href={`/title/${chapter.manga}/${previousChapterId}`}><MdArrowBackIosNew aria-hidden="true" />Capítulo anterior</Link>}
+          {previousChapterId && <Link href={mangaPath(chapter.mangaInfo, previousChapterId)}><MdArrowBackIosNew aria-hidden="true" />Capítulo anterior</Link>}
           {nextChapterId
-            ? <Link href={`/title/${chapter.manga}/${nextChapterId}`}>Próximo capítulo<MdArrowForwardIos aria-hidden="true" /></Link>
+            ? <Link href={mangaPath(chapter.mangaInfo, nextChapterId)}>Próximo capítulo<MdArrowForwardIos aria-hidden="true" /></Link>
             : <Link href={titleHref}><MdList className={styles.chapterListIcon} aria-hidden="true" />Ver todos os capítulos</Link>}
         </nav>
       </footer>
     </section>
     <div className={`${styles.progressIndicator} ${progressVisible ? styles.progressVisible : ""}`} role="status" aria-live="polite" aria-atomic="true">
       <span
-        className={`${styles.progressLabel} ${progress >= 100 ? styles.progressLabelAtEnd : ""}`}
-        style={{ left: `${progress}%` }}
+        className={`${styles.progressLabel} ${visualProgress >= 100 ? styles.progressLabelAtEnd : ""} ${visualProgress <= 0 ? styles.progressLabelAtStart : ""}`}
+        style={{ left: `${visualProgress}%` }}
       >{currentPage + 1}</span>
-      <span className={styles.progressTrack} aria-hidden="true">
+      <span className={`${styles.progressTrack} ${direction === "rtl" ? styles.progressTrackRtl : ""}`} aria-hidden="true">
         <span style={{ width: `${progress}%` }} />
       </span>
     </div>

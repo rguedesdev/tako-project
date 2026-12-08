@@ -12,6 +12,10 @@
 .panelHeading h2 { color: #f2f3f7; font-size: 1rem; font-weight: 750; }
 .panelHeading p { margin-top: 4px; color: #9fa4b2; font-size: .75rem; }
 .list { display: grid; margin: 0; padding: 4px 4px; list-style: none; }
+.more { border-top: 1px solid #ffffff12; }
+.more summary { padding: 13px 16px; color: #93c5fd; cursor: pointer; font-size: .8rem; font-weight: 700; text-align: center; }
+.more summary:hover { color: #f2d58f; background: #f2c66d14; }
+.more summary:focus-visible { outline: 2px solid #f2c66d; outline-offset: -2px; }
 .entry { position: relative; display: flex; min-width: 0; min-height: 76px; align-items: center; gap: 11px; padding-inline: 10px; border-radius: 9px; transition: background-color .18s ease; }
 .entry:has(.mangaLink:hover,.readerLink:hover) { background: #ffffff0a; }
 .hrFaded { display: block; width: 100%; height: 1px; margin: 0; border: 0; background: linear-gradient(to right, transparent, #a6a8b2, transparent); opacity: .35; }
@@ -22,12 +26,58 @@
 .mangaCover { width: 38px; height: 56px; flex: 0 0 38px; border-radius: 5px; background: #343746; object-fit: cover; }
 .entryName { overflow: hidden; color: #e9eaf0; font-size: .84rem; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .mangaLink:hover .entryName,.readerLink:hover strong { color: #bfdbfe; }
-.avatar,.avatarFallback { width: 38px; height: 38px; flex: 0 0 38px; border: 1px solid #ffffff1a; border-radius: 50%; object-fit: cover; }
+.avatar,.avatarFallback { width: 52px; height: 52px; flex: 0 0 52px; border: 1px solid #ffffff1a; border-radius: 50%; object-fit: cover; }
 .avatarFallback { display: grid; place-items: center; background: linear-gradient(145deg, #4e526c, #242633); color: #e8eaff; font-size: .9rem; font-weight: 750; }
-.readerName { display: grid; min-width: 0; gap: 4px; }
+.avatarFrame { position: relative; display: flex; width: 52px; height: 52px; flex: 0 0 52px; align-items: center; justify-content: center; overflow: visible; border-radius: 50%; }
+.avatarFrame > [data-avatar-frame] { display: block; width: 100%; height: 100%; }
+.avatarFrame[data-frame] { border: 3px solid transparent; background-image: linear-gradient(#242633, #242633), var(--shop-frame-gradient); background-origin: border-box; background-clip: padding-box, border-box; background-size: auto, 300% 100%; animation: rankingFrameGradient 4s linear infinite; }
+.avatarFrame[data-frame="holographicFrame"],.avatarFrame[data-frame="prismaticFrame"] { background-size: auto, 100% 100%; animation: none; }
+@keyframes rankingFrameGradient { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+@media (prefers-reduced-motion: reduce) { .avatarFrame[data-frame] { animation: none; } }
+.readerName { display: grid; min-width: 0; gap: 0; }
 .readerName strong,.readerName small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.readerName strong { color: #e9eaf0; font-size: .83rem; font-weight: 700; }
-.readerName small { color: #9398a7; font-size: .72rem; }
+.readerName strong { color: #e9eaf0; font-size: 1.05rem; font-weight: 700; }
+.readerName small { margin-top: -2px; color: #9398a7; font-size: .78rem; }
+.readerDisplayName[data-font="swash"] { font-family: "Berkshire Swash", cursive; }
+.readerDisplayName[data-font="pixel"] { font-family: monospace; letter-spacing: -.04em; }
+.readerDisplayName[data-font="wildWorld"] { font-family: "Wild World", sans-serif; font-weight: 700; }
+.readerDisplayName[data-font="jupitexSans"] { font-family: var(--font-jupitex-sans), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="jupitexSerif"] { font-family: var(--font-jupitex-serif), serif; font-weight: 400; }
+.readerDisplayName[data-font="headache"] { font-family: var(--font-headache), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="arkhip"] { font-family: var(--font-arkhip), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="fredokaCondensed"] { font-family: var(--font-fredoka-condensed), sans-serif; font-weight: 600; }
+.readerDisplayName[data-font="cornerstone"] { font-family: var(--font-cornerstone), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="sequelDemo"] { font-family: var(--font-sequel-demo), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="bigJohn"] { font-family: var(--font-big-john), sans-serif; font-weight: 700; }
+.readerDisplayName[data-font="azonix"] { font-family: var(--font-azonix), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="odachi"] { font-family: var(--font-odachi), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="bondi"] { font-family: var(--font-bondi), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="anurati"] { font-family: var(--font-anurati), sans-serif; font-weight: 400; text-transform: uppercase; }
+.readerDisplayName[data-font="ykar"] { font-family: var(--font-ykar), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="codecColdFat"] { font-family: var(--font-codec-cold-fat), sans-serif; font-weight: 1000; }
+.readerDisplayName[data-font="minimalust"] { font-family: var(--font-minimalust), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="facon"] { font-family: var(--font-facon), sans-serif; font-weight: 700; font-style: italic; }
+.readerDisplayName[data-font="quantum"] { font-family: var(--font-quantum), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="blanka"] { font-family: var(--font-blanka), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="avoinDemoBold"] { font-family: var(--font-avoin-demo-bold), sans-serif; font-weight: 700; }
+.readerDisplayName[data-font="zujinBold"] { font-family: var(--font-zujin-bold), sans-serif; font-weight: 700; }
+.readerDisplayName[data-font="artaroDemo"] { font-family: var(--font-artaro-demo), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="estrellaEarly"] { font-family: var(--font-estrella-early), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="dreamToBerich"] { font-family: var(--font-dream-to-berich), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="upshift"] { font-family: var(--font-upshift), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="heyam"] { font-family: var(--font-heyam), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="saint"] { font-family: var(--font-saint), sans-serif; font-weight: 700; }
+.readerDisplayName[data-font="blade"] { font-family: var(--font-blade), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="magtonDemoBold"] { font-family: var(--font-magton-demo-bold), sans-serif; font-weight: 700; }
+.readerDisplayName[data-font="nekta"] { font-family: var(--font-nekta), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="kelsi"] { font-family: var(--font-kelsi), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="wakis"] { font-family: var(--font-wakis), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="aduhScary"] { font-family: var(--font-aduh-scary), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="tilakiaBernout"] { font-family: var(--font-tilakia-bernout), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="holidaySnowflakes"] { font-family: var(--font-holiday-snowflakes), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font="engrayDanton"] { font-family: var(--font-engray-danton), serif; font-weight: 400; }
+.readerDisplayName[data-font="lozange"] { font-family: var(--font-lozange), sans-serif; font-weight: 400; }
+.readerDisplayName[data-font-color] { background-image: var(--shop-text-gradient); background-clip: text; color: transparent; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .metric { flex: 0 0 auto; color: #bfdbfe; font-size: .76rem; font-weight: 750; font-variant-numeric: tabular-nums; text-align: right; }
 .metric small { display: block; margin-top: 3px; color: #9398a7; font-size: .65rem; font-weight: 500; }
 .empty,.error { margin: 0; padding: 25px 20px; color: #aeb3c1; font-size: .84rem; line-height: 1.5; text-align: center; }

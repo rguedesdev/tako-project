@@ -38,6 +38,7 @@ const profileUrlSchema = (label: string, hosts?: string[]) => z.string().trim().
 
 export const profileSettingsSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome.").max(120, "O nome deve ter no máximo 120 caracteres."),
+  username: usernameSchema,
   email: emailSchema,
   showAdultContent: z.boolean(),
   socialMedias: z.object({

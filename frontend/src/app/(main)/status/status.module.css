@@ -49,7 +49,7 @@
   line-height: 1.6;
 }
 
-.heading p { max-width: 660px; margin-top: 14px; }
+.heading p { max-width: none; margin-top: 14px; }
 
 .overall {
   display: flex;

@@ -123,15 +123,32 @@
   background: #ffffff0d;
 }
 
-.userTrigger img {
+.avatarFrame {
+  position: relative;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  overflow: visible;
+}
+
+.avatarFrame > [data-avatar-frame] {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.avatarPhoto {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   flex: 0 0 36px;
+  margin: 0;
   border: 2px solid #ffffff20;
   border-radius: 50%;
   object-fit: cover;
+  object-position: center;
 }
 
 .avatarFallback {
@@ -141,12 +158,52 @@
   flex: 0 0 36px;
 }
 
-.userTrigger [data-frame="aurora"] { border-color: #78e6cf; box-shadow: 0 0 0 3px #78e6cf2b, 0 0 14px #78e6cf66; }
-.userTrigger [data-frame="starlight"] { border-color: #f2c66d; box-shadow: 0 0 0 3px #f2c66d2b, 0 0 14px #f2c66d66; }
-.userTrigger [data-frame="sakura"] { border-color: #ff91b5; box-shadow: 0 0 0 3px #ff91b52b, 0 0 14px #ff91b566; }
-.userIdentity strong[data-font="swash"] { font-family: cursive; }
-.userIdentity strong[data-font="urban"] { font-family: Arial, sans-serif; font-weight: 900; letter-spacing: -.04em; }
+.avatarFrame > img[data-frame], .avatarFrame > [data-avatar-frame] > img[data-frame], .avatarFrame svg[data-frame] { border-color: transparent; background-origin: border-box; background-clip: padding-box, border-box; background-size: auto, 300% 100%; animation: shopGradientMove 4s linear infinite; box-shadow: none; }
+.avatarFrame > img[data-frame], .avatarFrame > [data-avatar-frame] > img[data-frame], .avatarFrame svg[data-frame] { background-image: linear-gradient(#262936, #262936), var(--shop-frame-gradient); }
+.avatarFrame svg[data-frame] { border: 2px solid transparent; border-radius: 50%; }
+.avatarFrame svg[data-frame] circle:first-child { r: 16px; }
+.userIdentity strong[data-font="swash"] { font-family: "Berkshire Swash", cursive; }
 .userIdentity strong[data-font="pixel"] { font-family: monospace; }
+.userIdentity strong[data-font="wildWorld"] { font-family: "Wild World", sans-serif; font-weight: 700; }
+.userIdentity strong[data-font="jupitexSans"] { font-family: var(--font-jupitex-sans), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="jupitexSerif"] { font-family: var(--font-jupitex-serif), serif; font-weight: 400; }
+.userIdentity strong[data-font="headache"] { font-family: var(--font-headache), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="arkhip"] { font-family: var(--font-arkhip), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="fredokaCondensed"] { font-family: var(--font-fredoka-condensed), sans-serif; font-weight: 600; }
+.userIdentity strong[data-font="cornerstone"] { font-family: var(--font-cornerstone), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="sequelDemo"] { font-family: var(--font-sequel-demo), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="bigJohn"] { font-family: var(--font-big-john), sans-serif; font-weight: 700; }
+.userIdentity strong[data-font="azonix"] { font-family: var(--font-azonix), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="odachi"] { font-family: var(--font-odachi), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="bondi"] { font-family: var(--font-bondi), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="anurati"] { font-family: var(--font-anurati), sans-serif; font-weight: 400; text-transform: uppercase; }
+.userIdentity strong[data-font="ykar"] { font-family: var(--font-ykar), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="codecColdFat"] { font-family: var(--font-codec-cold-fat), sans-serif; font-weight: 1000; }
+.userIdentity strong[data-font="minimalust"] { font-family: var(--font-minimalust), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="facon"] { font-family: var(--font-facon), sans-serif; font-weight: 700; font-style: italic; }
+.userIdentity strong[data-font="quantum"] { font-family: var(--font-quantum), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="blanka"] { font-family: var(--font-blanka), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="avoinDemoBold"] { font-family: var(--font-avoin-demo-bold), sans-serif; font-weight: 700; }
+.userIdentity strong[data-font="zujinBold"] { font-family: var(--font-zujin-bold), sans-serif; font-weight: 700; }
+.userIdentity strong[data-font="artaroDemo"] { font-family: var(--font-artaro-demo), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="estrellaEarly"] { font-family: var(--font-estrella-early), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="dreamToBerich"] { font-family: var(--font-dream-to-berich), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="upshift"] { font-family: var(--font-upshift), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="heyam"] { font-family: var(--font-heyam), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="saint"] { font-family: var(--font-saint), sans-serif; font-weight: 700; }
+.userIdentity strong[data-font="blade"] { font-family: var(--font-blade), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="magtonDemoBold"] { font-family: var(--font-magton-demo-bold), sans-serif; font-weight: 700; }
+.userIdentity strong[data-font="nekta"] { font-family: var(--font-nekta), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="kelsi"] { font-family: var(--font-kelsi), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="wakis"] { font-family: var(--font-wakis), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="aduhScary"] { font-family: var(--font-aduh-scary), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="tilakiaBernout"] { font-family: var(--font-tilakia-bernout), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="holidaySnowflakes"] { font-family: var(--font-holiday-snowflakes), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font="engrayDanton"] { font-family: var(--font-engray-danton), serif; font-weight: 400; }
+.userIdentity strong[data-font="lozange"] { font-family: var(--font-lozange), sans-serif; font-weight: 400; }
+.userIdentity strong[data-font-color] { background-image: var(--shop-text-gradient); background-clip: text; color: transparent; -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+@keyframes shopGradientMove { from { background-position: 0% 50%; } to { background-position: 300% 50%; } }
+@media (prefers-reduced-motion: reduce) { .avatarFrame [data-frame] { animation: none; } }
 
 .userIdentity {
   display: flex;
@@ -174,10 +231,10 @@
   right: 0;
   width: 220px;
   padding: 7px;
-  border: 1px solid #ffffff1c;
+  border: 1px solid #ffffff28;
   border-radius: 12px;
-  background: #30323e;
-  box-shadow: 0 16px 40px #0008;
+  background: #0b55b8;
+  box-shadow: 0 16px 40px #001a3d66;
 }
 
 .dropdown button,
@@ -200,10 +257,12 @@
 
 .dropdown .profileMenuIcon { font-size: calc(.86rem + 4px); }
 .dropdown .libraryMenuIcon { font-size: calc(.86rem + 2px); }
+.dropdown .walletMenuIcon { font-size: calc(.86rem + 4px); }
+.dropdown .desktopMenuIcon { font-size: 1.1rem; }
 
 .dropdown button:hover:not(:disabled),
-.dropdown a:hover { background: #ffffff0d; }
-.dropdown button:disabled { color: #888d99; cursor: default; }
+.dropdown a:hover { background: #ffffff1a; }
+.dropdown button:disabled { color: #c3d4e8; cursor: default; }
 .dropdown button small { margin-left: auto; }
 
 .planBadge {
@@ -266,4 +325,5 @@
   .primaryLinks a,
   .authLinks a,
   .userTrigger { transition: none; }
+  .userTrigger [data-frame], .userIdentity strong[data-font] { animation: none; }
 }

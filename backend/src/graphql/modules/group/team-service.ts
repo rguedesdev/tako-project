@@ -9,7 +9,7 @@ import { UserModel } from "../user/model";
 class GroupTeamService {
   private static async requireGroupOwner(groupID: string, ownerID: string) {
     groupID = parseObjectID(groupID, "Grupo");
-    const group = await GroupModel.findOne({ _id: groupID, ownerID }).select("_id").lean();
+    const group = await GroupModel.findOne({ _id: groupID, ownerID, suspended: { $ne: true } }).select("_id").lean();
     if (!group) throw graphQLError("Somente o administrador atual da scan pode gerenciar a equipe.", "FORBIDDEN");
     return groupID;
   }

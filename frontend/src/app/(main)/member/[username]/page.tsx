@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { BiChat, BiHash, BiLike } from "react-icons/bi";
 import { FiUserCheck, FiUserPlus, FiUsers } from "react-icons/fi";
 import { FaFacebook, FaInstagram, FaTiktok, FaXTwitter, FaYoutube } from "react-icons/fa6";
@@ -12,10 +12,12 @@ import { IoIosGlobe } from "react-icons/io";
 import { RiBlueskyLine, RiDiscordLine, RiTelegram2Line } from "react-icons/ri";
 
 import { useUser } from "@/context/UserContext";
-import { useShopInventory } from "@/hooks/useShopInventory";
 import { graphqlRequest } from "@/lib/graphql";
 import { SHOP_ITEMS } from "@/lib/otamart";
+import { useShopInventory } from "@/hooks/useShopInventory";
+import { AvatarFrame, hasAvatarFrameOverlay } from "@/components/AvatarFrame/page";
 import { MediaImage } from "@/components/MediaImage/page";
+import { ShopTextContent } from "@/components/ShopTextContent/page";
 import styles from "./member.module.css";
 
 type PublicProfile = {
@@ -54,64 +56,6 @@ const DEMO_TRACKER_LINKS: [string, string][] = [
   ["animeplanet", "https://www.anime-planet.com"],
   ["anidb", "https://anidb.net"],
 ];
-const DEMO_RECENT_MANGAS = [
-  { id: "", title: "Frieren e a Jornada para o Além", mangaCover: null, lastReadAt: "2026-10-16T12:00:00.000Z" },
-  { id: "", title: "Chainsaw Man", mangaCover: null, lastReadAt: "2026-10-14T12:00:00.000Z" },
-  { id: "", title: "Vagabond", mangaCover: null, lastReadAt: "2026-10-12T12:00:00.000Z" },
-  { id: "", title: "Dandadan", mangaCover: null, lastReadAt: "2026-10-10T12:00:00.000Z" },
-  { id: "", title: "The Apothecary Diaries", mangaCover: null, lastReadAt: "2026-10-08T12:00:00.000Z" },
-  { id: "", title: "One Piece", mangaCover: null, lastReadAt: "2026-10-06T12:00:00.000Z" },
-  { id: "", title: "Blue Lock", mangaCover: null, lastReadAt: "2026-10-04T12:00:00.000Z" },
-  { id: "", title: "Jujutsu Kaisen", mangaCover: null, lastReadAt: "2026-10-02T12:00:00.000Z" },
-  { id: "", title: "Berserk", mangaCover: null, lastReadAt: "2026-09-30T12:00:00.000Z" },
-  { id: "", title: "Spy x Family", mangaCover: null, lastReadAt: "2026-09-28T12:00:00.000Z" },
-  { id: "", title: "Kingdom", mangaCover: null, lastReadAt: "2026-09-26T12:00:00.000Z" },
-  { id: "", title: "Vinland Saga", mangaCover: null, lastReadAt: "2026-09-24T12:00:00.000Z" },
-  { id: "", title: "Haikyuu!!", mangaCover: null, lastReadAt: "2026-09-22T12:00:00.000Z" },
-  { id: "", title: "Mob Psycho 100", mangaCover: null, lastReadAt: "2026-09-20T12:00:00.000Z" },
-  { id: "", title: "Fullmetal Alchemist", mangaCover: null, lastReadAt: "2026-09-18T12:00:00.000Z" },
-  { id: "", title: "Dungeon Meshi", mangaCover: null, lastReadAt: "2026-09-16T12:00:00.000Z" },
-  { id: "", title: "Sakamoto Days", mangaCover: null, lastReadAt: "2026-09-14T12:00:00.000Z" },
-  { id: "", title: "Akane-banashi", mangaCover: null, lastReadAt: "2026-09-12T12:00:00.000Z" },
-  { id: "", title: "Oshi no Ko", mangaCover: null, lastReadAt: "2026-09-10T12:00:00.000Z" },
-  { id: "", title: "Dorohedoro", mangaCover: null, lastReadAt: "2026-09-08T12:00:00.000Z" },
-  { id: "", title: "Yotsuba&!", mangaCover: null, lastReadAt: "2026-09-06T12:00:00.000Z" },
-  { id: "", title: "The Promised Neverland", mangaCover: null, lastReadAt: "2026-09-04T12:00:00.000Z" },
-  { id: "", title: "Kagurabachi", mangaCover: null, lastReadAt: "2026-09-02T12:00:00.000Z" },
-  { id: "", title: "20th Century Boys", mangaCover: null, lastReadAt: "2026-08-31T12:00:00.000Z" },
-  { id: "", title: "Real", mangaCover: null, lastReadAt: "2026-08-29T12:00:00.000Z" },
-  { id: "", title: "Pluto", mangaCover: null, lastReadAt: "2026-08-27T12:00:00.000Z" },
-  { id: "", title: "Nana", mangaCover: null, lastReadAt: "2026-08-25T12:00:00.000Z" },
-  { id: "", title: "JoJo's Bizarre Adventure", mangaCover: null, lastReadAt: "2026-08-23T12:00:00.000Z" },
-  { id: "", title: "Slam Dunk", mangaCover: null, lastReadAt: "2026-08-21T12:00:00.000Z" },
-  { id: "", title: "Attack on Titan", mangaCover: null, lastReadAt: "2026-08-19T12:00:00.000Z" },
-  { id: "", title: "Death Note", mangaCover: null, lastReadAt: "2026-08-17T12:00:00.000Z" },
-  { id: "", title: "Hunter x Hunter", mangaCover: null, lastReadAt: "2026-08-15T12:00:00.000Z" },
-  { id: "", title: "Naruto", mangaCover: null, lastReadAt: "2026-08-13T12:00:00.000Z" },
-  { id: "", title: "Dragon Ball", mangaCover: null, lastReadAt: "2026-08-11T12:00:00.000Z" },
-  { id: "", title: "Demon Slayer", mangaCover: null, lastReadAt: "2026-08-09T12:00:00.000Z" },
-  { id: "", title: "Tokyo Ghoul", mangaCover: null, lastReadAt: "2026-08-07T12:00:00.000Z" },
-  { id: "", title: "Black Clover", mangaCover: null, lastReadAt: "2026-08-05T12:00:00.000Z" },
-  { id: "", title: "Dr. Stone", mangaCover: null, lastReadAt: "2026-08-03T12:00:00.000Z" },
-  { id: "", title: "Monster", mangaCover: null, lastReadAt: "2026-08-01T12:00:00.000Z" },
-  { id: "", title: "The Climber", mangaCover: null, lastReadAt: "2026-07-30T12:00:00.000Z" },
-  { id: "", title: "Goodnight Punpun", mangaCover: null, lastReadAt: "2026-07-28T12:00:00.000Z" },
-  { id: "", title: "Kaiju No. 8", mangaCover: null, lastReadAt: "2026-07-26T12:00:00.000Z" },
-  { id: "", title: "The Boxer", mangaCover: null, lastReadAt: "2026-07-24T12:00:00.000Z" },
-  { id: "", title: "Fire Punch", mangaCover: null, lastReadAt: "2026-07-22T12:00:00.000Z" },
-  { id: "", title: "Made in Abyss", mangaCover: null, lastReadAt: "2026-07-20T12:00:00.000Z" },
-  { id: "", title: "Hajime no Ippo", mangaCover: null, lastReadAt: "2026-07-18T12:00:00.000Z" },
-  { id: "", title: "Yona of the Dawn", mangaCover: null, lastReadAt: "2026-07-16T12:00:00.000Z" },
-  { id: "", title: "Skip and Loafer", mangaCover: null, lastReadAt: "2026-07-14T12:00:00.000Z" },
-  { id: "", title: "Witch Hat Atelier", mangaCover: null, lastReadAt: "2026-07-12T12:00:00.000Z" },
-  { id: "", title: "Golden Kamuy", mangaCover: null, lastReadAt: "2026-07-10T12:00:00.000Z" },
-  { id: "", title: "The Fable", mangaCover: null, lastReadAt: "2026-07-08T12:00:00.000Z" },
-  { id: "", title: "Land of the Lustrous", mangaCover: null, lastReadAt: "2026-07-06T12:00:00.000Z" },
-  { id: "", title: "Blue Period", mangaCover: null, lastReadAt: "2026-07-04T12:00:00.000Z" },
-  { id: "", title: "A Bride's Story", mangaCover: null, lastReadAt: "2026-07-02T12:00:00.000Z" },
-  { id: "", title: "The Ancient Magus' Bride", mangaCover: null, lastReadAt: "2026-06-30T12:00:00.000Z" },
-];
-
 function SocialIcon({ name }: { name: string }) {
   if (name === "discord") return <RiDiscordLine />;
   if (name === "telegram") return <RiTelegram2Line />;
@@ -139,9 +83,7 @@ export default function MemberPage() {
   const { username } = useParams<{ username: string }>();
   const { authToken, authenticatedUser } = useUser();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const { inventory } = useShopInventory(profile?.id ?? authenticatedUser?.id ?? username, username);
-  const equippedFrame = SHOP_ITEMS.find((item) => item.id === inventory.equipped.frame);
-  const equippedFont = SHOP_ITEMS.find((item) => item.id === inventory.equipped.font);
+  const loadedUsername = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [followed, setFollowed] = useState(false);
@@ -151,18 +93,31 @@ export default function MemberPage() {
   const [visibleRecentCount, setVisibleRecentCount] = useState(50);
   const [loadingMore, setLoadingMore] = useState(false);
   const [recentError, setRecentError] = useState("");
+  const { inventory } = useShopInventory(profile?.id ?? authenticatedUser?.id ?? username, username);
+  const equippedFrame = SHOP_ITEMS.find((item) => item.id === inventory.equipped.frame);
+  const equippedFont = SHOP_ITEMS.find((item) => item.id === inventory.equipped.fontStyle);
+  const equippedFontColor = SHOP_ITEMS.find((item) => item.id === inventory.equipped.fontColor);
+  const equippedAnimation = SHOP_ITEMS.find((item) => item.id === inventory.equipped.animation);
+  const nameColorStyle = equippedFontColor ? {
+    ...(equippedFontColor.gradient ? { "--shop-text-gradient": equippedFontColor.gradient } : {}),
+    ...(equippedFontColor.color ? { color: equippedFontColor.color, WebkitTextFillColor: equippedFontColor.color } : {}),
+    ...(equippedFontColor.glow ? { textShadow: equippedFontColor.glow } : {}),
+  } as CSSProperties : undefined;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
+    const profileAlreadyLoaded = loadedUsername.current === username;
+    if (!profileAlreadyLoaded) {
+      setLoading(true);
+      setError("");
+    }
     graphqlRequest<{ user: PublicProfile | null }>(
       `query PublicReader($username: String!) {
         user(username: $username) {
           id name username profilePicture accountType subscription { plan }
           profileStats { mangasRead chaptersRead comments likes followers }
           followedByMe
-          recentReadMangas { id title mangaCover lastReadAt }
+          recentReadMangas(limit: 6) { id title mangaCover lastReadAt }
           socialMedias { site discord telegram x instagram facebook youtube tiktok bluesky }
           trackers { myanimelist anilist animeplanet anidb }
         }
@@ -171,6 +126,7 @@ export default function MemberPage() {
       authToken,
     ).then(({ user }) => {
       if (!active) return;
+      loadedUsername.current = username;
       setProfile(user);
       setVisibleRecentCount(50);
       if (user) {
@@ -178,12 +134,47 @@ export default function MemberPage() {
         setFollowers(user.profileStats.followers);
       }
     }).catch((requestError: Error) => {
-      if (active) setError(requestError.message || "Não foi possível carregar este perfil.");
+      if (active && !profileAlreadyLoaded) setError(requestError.message || "Não foi possível carregar este perfil.");
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
   }, [username, authToken]);
+
+  const refreshRecentMangas = useCallback(async () => {
+    try {
+      const { user } = await graphqlRequest<{ user: Pick<PublicProfile, "recentReadMangas" | "profileStats"> | null }>(
+        `query RefreshRecentMangas($username: String!) { user(username: $username) { profileStats { mangasRead chaptersRead comments likes followers } recentReadMangas(limit: 6) { id title mangaCover lastReadAt } } }`,
+        { username },
+        authToken,
+      );
+      if (user) setProfile((current) => current ? { ...current, profileStats: user.profileStats, recentReadMangas: user.recentReadMangas } : current);
+    } catch {
+      // Keep the last loaded list if the profile refresh fails.
+    }
+  }, [authToken, username]);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void refreshRecentMangas(), 500);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") scheduleRefresh();
+    };
+    window.addEventListener("focus", scheduleRefresh);
+    window.addEventListener("pageshow", scheduleRefresh);
+    window.addEventListener("popstate", scheduleRefresh);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("focus", scheduleRefresh);
+      window.removeEventListener("pageshow", scheduleRefresh);
+      window.removeEventListener("popstate", scheduleRefresh);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [refreshRecentMangas]);
 
   async function toggleFollow() {
     if (!authToken || !profile || followLoading) return;
@@ -206,16 +197,12 @@ export default function MemberPage() {
 
   async function loadMoreRecentMangas() {
     if (!profile || loadingMore) return;
-    if (!hasRecentReadMangas) {
-      setVisibleRecentCount((count) => count + 10);
-      return;
-    }
     setLoadingMore(true);
     setRecentError("");
     try {
       const { user } = await graphqlRequest<{ user: Pick<PublicProfile, "recentReadMangas"> | null }>(
         `query MoreRecentMangas($username: String!, $limit: Int!) { user(username: $username) { recentReadMangas(limit: $limit) { id title mangaCover lastReadAt } } }`,
-        { username, limit: profile.recentReadMangas.length + 6 },
+        { username, limit: Math.min(100, profile.recentReadMangas.length + 6) },
         authToken,
       );
       if (user) setProfile((current) => current ? { ...current, recentReadMangas: user.recentReadMangas } : current);
@@ -240,13 +227,9 @@ export default function MemberPage() {
   }
 
   const plan = profile.subscription.plan === "FREE" ? "Leitor" : profile.subscription.plan;
-  const useDemoRecentMangas = profile.profileStats.mangasRead < 50;
-  const hasRecentReadMangas = !useDemoRecentMangas;
-  const recentReadMangas = useDemoRecentMangas ? DEMO_RECENT_MANGAS : profile.recentReadMangas;
+  const recentReadMangas = profile.recentReadMangas;
   const visibleRecentMangas = recentReadMangas.slice(0, visibleRecentCount);
-  const hasMoreRecentMangas = hasRecentReadMangas
-    ? recentReadMangas.length < profile.profileStats.mangasRead
-    : visibleRecentCount < recentReadMangas.length;
+  const hasMoreRecentMangas = recentReadMangas.length < Math.min(profile.profileStats.mangasRead, 100);
   const actualSocialLinks = Object.entries(profile.socialMedias ?? {}).filter(([, url]) => safeProfileUrl(url)) as [string, string][];
   const actualTrackerLinks = Object.entries(profile.trackers ?? {}).filter(([name, url]) => {
     if (!safeProfileUrl(url)) return false;
@@ -265,13 +248,25 @@ export default function MemberPage() {
       <section className={styles.card} aria-labelledby="reader-name">
         <header className={styles.header}>
           {/* User supplied profile images are runtime URLs; keep them unoptimized like the edit page. */}
-          <div className={styles.avatarFrame} data-frame={equippedFrame?.className}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={profile.profilePicture || "/image-placeholder.svg"} alt={`Foto de ${profile.name}`} />
+          <div className={styles.avatarFrame} data-frame={hasAvatarFrameOverlay(equippedFrame?.className) ? undefined : equippedFrame?.className}>
+            <AvatarFrame frame={equippedFrame?.className}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.avatarPhoto} src={profile.profilePicture || "/placeholders/image-placeholder.svg"} alt={`Foto de ${profile.name}`} />
+            </AvatarFrame>
           </div>
           <div className={styles.identity}>
             <div className={styles.nameLine}>
-              <h1 id="reader-name" data-font={equippedFont?.className}>{profile.name}</h1>
+              <h1
+                id="reader-name"
+                data-font={equippedFont?.className}
+                data-animation={equippedAnimation?.className}
+                data-font-color={equippedFontColor?.gradient ? equippedFontColor.id : undefined}
+                data-text={profile.name}
+                aria-label={profile.name}
+                style={nameColorStyle}
+              >
+                <ShopTextContent text={profile.name} animation={equippedAnimation?.className} />
+              </h1>
               <svg className={styles.nameIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <defs>
                   <linearGradient id="readerNameGradient" x1="0%" y1="0%" x2="200%" y2="0%">
@@ -328,12 +323,11 @@ export default function MemberPage() {
         <div className={styles.recentSection}>
           <div className={styles.recentHeading}>
             <h2 id="recent-mangas-title" className={styles.profileLinkTitle}>Últimos mangas lidos</h2>
-            {!hasRecentReadMangas && <span className={styles.demoLabel}>Dados demonstrativos</span>}
           </div>
           <div className={styles.recentMangas}>
             {visibleRecentMangas.map((manga, index) => {
               const content = <>
-                <MediaImage className={styles.recentCover} source={manga.mangaCover} fallback="/image-placeholder.svg" alt={`Capa de ${manga.title}`} />
+                <MediaImage className={styles.recentCover} source={manga.mangaCover} fallback="/placeholders/image-placeholder.svg" alt={`Capa de ${manga.title}`} />
                 <span className={styles.recentMangaInfo}><strong>{manga.title}</strong><small>Lido em {new Date(manga.lastReadAt).toLocaleDateString("pt-BR")}</small></span>
               </>;
               return manga.id
@@ -341,6 +335,7 @@ export default function MemberPage() {
                 : <div className={styles.recentManga} key={`demo-${index}`}>{content}</div>;
             })}
           </div>
+          {recentReadMangas.length === 0 && <p className={styles.recentEmpty}>Este leitor ainda não tem mangás lidos.</p>}
           {hasMoreRecentMangas && <button type="button" className={styles.showMoreButton} onClick={loadMoreRecentMangas} disabled={loadingMore}>
             {loadingMore ? "Carregando…" : "Ver mais"}
           </button>}

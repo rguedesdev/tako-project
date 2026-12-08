@@ -6,7 +6,7 @@ services:
     image: mongo:7
 
     # Nome fixo do container (evita mongo-1, mongo-2 etc)
-    container_name: takop-mongodb-development
+    container_name: kraken-mongodb-development
 
     # Porta exposta para sua máquina
     ports:

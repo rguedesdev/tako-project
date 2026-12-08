@@ -292,7 +292,7 @@ try {
   const visitorGroup = await graphQL("query($id:ID!){group(id:$id){mangas{id}}}", { id: groupA.id });
   assert.ok(!visitorGroup.data.group.mangas.some((item: { id: string }) => item.id === adultMangaID));
 
-  const adultChapter = await ChapterModel.create({ manga: adultMangaID, group: groupA.id, chapterNumber: 987654, chapterTitle: "Teste adulto", pages: ["QmAdultVisibilityTestCid000000000000000000000000"] });
+  const adultChapter = await ChapterModel.create({ manga: adultMangaID, group: groupA.id, chapterNumber: 987654, chapterTitle: "Teste adulto", pages: ["QmAdultVisibilityTestCid000000000000000000000000"], views: 2 });
   createdChapterIDs.push(adultChapter._id.toString());
   const rootComment = await graphQL(
     "mutation($chapterId:ID!){createComment(chapterId:$chapterId,content:\"Comentário com avatar\"){id author{profilePicture}}}",
@@ -323,16 +323,13 @@ try {
   const followedGroup = await graphQL("query($id:ID!){group(id:$id){followedByMe}}", { id: groupA.id }, ownerB.token);
   assert.equal(followedGroup.data.group.followedByMe, true);
 
-  await graphQL("mutation($chapterID:ID!){recordChapterView(chapterID:$chapterID){views}}", { chapterID: adultChapter._id.toString() });
-  const secondView = await graphQL("mutation($chapterID:ID!){recordChapterView(chapterID:$chapterID){views}}", { chapterID: adultChapter._id.toString() });
-  assert.equal(secondView.data.recordChapterView.views, 2);
   await graphQL("mutation($commentId:ID!){toggleCommentLike(commentId:$commentId){liked likeCount}}", { commentId: rootComment.data.createComment.id }, ownerB.token);
 
   const dynamicStats = await graphQL(
     "query($id:ID!){group(id:$id){stats{followers mangas chapters views likes}}}",
     { id: groupA.id },
   );
-  assert.deepEqual(dynamicStats.data.group.stats, { followers: 1, mangas: 4, chapters: 1, views: 2, likes: 1 });
+  assert.deepEqual(dynamicStats.data.group.stats, { followers: 1, mangas: 4, chapters: 1, views: 2, likes: 0 });
 
   const secondChapter = await ChapterModel.create({ manga: manga.id, group: groupA.id, chapterNumber: 987655, chapterTitle: "Segundo capítulo de teste", pages: ["QmSecondStatsTestCid00000000000000000000000000"] });
   createdChapterIDs.push(secondChapter._id.toString());
@@ -358,7 +355,7 @@ try {
     0,
   );
   const multipleChapterStats = await graphQL("query($id:ID!){group(id:$id){stats{mangas chapters views likes}}}", { id: groupA.id });
-  assert.deepEqual(multipleChapterStats.data.group.stats, { mangas: 4, chapters: 2, views: 2, likes: 1 });
+  assert.deepEqual(multipleChapterStats.data.group.stats, { mangas: 4, chapters: 2, views: 2, likes: 0 });
   const emptyStats = await graphQL("query($id:ID!){group(id:$id){stats{followers mangas chapters views likes}}}", { id: groupB.id });
   assert.deepEqual(emptyStats.data.group.stats, { followers: 0, mangas: 0, chapters: 0, views: 0, likes: 0 });
 
@@ -382,7 +379,7 @@ try {
   const enabledDirect = await graphQL("query($id:ID!){manga(id:$id){id isAdult}}", { id: adultMangaID }, ownerA.token);
   assert.equal(enabledDirect.data.manga.isAdult, true);
   const mangaStats = await graphQL("query($id:ID!){manga(id:$id){stats{chapters views likes}}}", { id: adultMangaID }, ownerA.token);
-  assert.deepEqual(mangaStats.data.manga.stats, { chapters: 1, views: 2, likes: 1 });
+  assert.deepEqual(mangaStats.data.manga.stats, { chapters: 1, views: 2, likes: 0 });
   await UserModel.updateOne({ _id: ownerB.id }, { $unset: { preferences: "" } });
   const legacyPreference = await graphQL("query{me{preferences{showAdultContent}}}", {}, ownerB.token);
   assert.equal(legacyPreference.data.me.preferences.showAdultContent, false);

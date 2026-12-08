@@ -13,7 +13,7 @@ function normalizeCid(value: string) {
   return value.replace(/^ipfs:\/\//i, "").replace(/^\/?ipfs\//i, "");
 }
 
-export function buildMediaCandidates(source?: string | null, fallback = "/image-placeholder.svg", backupSource?: string | null) {
+export function buildMediaCandidates(source?: string | null, fallback = "/placeholders/image-placeholder.svg", backupSource?: string | null) {
   if (!source) return [...new Set([backupSource, fallback].filter((candidate): candidate is string => Boolean(candidate)))];
   if (/^(https?:|data:|blob:|\/)/i.test(source)) return [...new Set([source, backupSource, fallback].filter((candidate): candidate is string => Boolean(candidate)))];
 

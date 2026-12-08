@@ -8,11 +8,23 @@ import { GroupMangaModel } from "../manga/group-manga-model";
 import { selectionHasField } from "../../selection";
 import { ReaderNodeQueue } from "../../../services/reader-node-queue";
 import { parseObjectID } from "../../validation";
+import { ChapterReactionModel } from "./reaction-model";
+import { ChapterModel } from "./model";
 
 const chapterResolvers = {
   Query: {
-    chapter: async (_: any, { id }: any) => ChapterService.getChapter(id),
-    latestChapters: async (_: any, { limit }: any, context: any, info: any) =>
+    chapter: async (_: any, { id }: any, context: any) => {
+      const chapter = await ChapterService.getChapter(id);
+      if (!chapter) return null;
+      const userID = context?.user?.id ?? context?.userID ?? context?.user?._id?.toString();
+      const [likeCount, dislikeCount, mine] = await Promise.all([
+        ChapterReactionModel.countDocuments({ chapter: chapter.id, reaction: "LIKE" }),
+        ChapterReactionModel.countDocuments({ chapter: chapter.id, reaction: "DISLIKE" }),
+        userID ? ChapterReactionModel.findOne({ chapter: chapter.id, user: userID }).select("reaction").lean() : null,
+      ]);
+      return { ...chapter, likeCount, dislikeCount, myReaction: mine?.reaction ?? null };
+    },
+    latestChapters: async (_: any, { limit, beforeCreatedAt, beforeID }: any, context: any, info: any) =>
       ChapterService.getLatestChapters(
         limit,
         (await getViewerAccess(context)).showAdultContent,
@@ -21,14 +33,17 @@ const chapterResolvers = {
           includeMangaInfo: selectionHasField(info, "mangaInfo"),
           includeGroupInfo: selectionHasField(info, "groupInfo"),
         },
+        beforeCreatedAt && beforeID ? { createdAt: beforeCreatedAt, id: beforeID } : undefined,
       ),
     weeklyMostReadMangas: async (_: unknown, { limit }: { limit: number }, context: any) =>
       ChapterService.getWeeklyMostReadMangas(limit, (await getViewerAccess(context)).showAdultContent),
+    mostReadMangas: async (_: unknown, { period, limit }: { period: "FORTNIGHT" | "MONTH" | "YEAR" | "ALL_TIME"; limit: number }, context: any) =>
+      ChapterService.getMostReadMangas(period, limit, (await getViewerAccess(context)).showAdultContent),
     topReaders: (_: unknown, { period, limit }: { period: "WEEK" | "ALL_TIME"; limit: number }) =>
       ChapterService.getTopReaders(period, limit),
     existingChapterNumbers: async (_: unknown, { mangaID, groupID }: { mangaID: string; groupID: string }, context: any) => {
       const userID = requireAuthenticated(context);
-      const userGroup = await GroupModel.exists({ _id: groupID, ownerID: userID });
+      const userGroup = await GroupModel.exists({ _id: groupID, ownerID: userID, suspended: { $ne: true } });
       if (!userGroup) throw graphQLError("Grupo não encontrado ou sem permissão para publicar.", "FORBIDDEN");
       return ChapterService.getExistingNumbers(mangaID, groupID);
     },
@@ -45,7 +60,7 @@ const chapterResolvers = {
 
       // O grupo vem da área atualmente administrada, mas a propriedade é
       // sempre confirmada no backend com o usuário autenticado.
-      const userGroup = await GroupModel.findOne({ _id: groupID, ownerID: userID });
+      const userGroup = await GroupModel.findOne({ _id: groupID, ownerID: userID, suspended: { $ne: true } });
 
       if (!userGroup) {
         throw new Error(
@@ -69,13 +84,24 @@ const chapterResolvers = {
       // 4. Passamos o objeto completo e o ID do usuário para o Service rodar os testes de negócio
       return ChapterService.createChapter(fullChapterData, userID);
     },
-    recordChapterView: async (_: unknown, { chapterID }: { chapterID: string }) => {
-      const result = await ChapterService.recordView(chapterID);
-      if (!result) throw graphQLError("Capítulo não encontrado.", "NOT_FOUND");
-      return result;
+    reportChapterReadingProgress: (_: unknown, { chapterID, pageIndex }: { chapterID: string; pageIndex: number }, context: any) =>
+      ChapterService.reportReadingProgress(chapterID, requireAuthenticated(context), pageIndex),
+    reportChapterReadSession: (_: unknown, { chapterID, pageIndex, sessionID }: { chapterID: string; pageIndex: number; sessionID: string }, context: any) =>
+      ChapterService.reportReadSessionProgress(chapterID, context.user?.id ?? null, pageIndex, sessionID),
+    setChapterReaction: async (_: unknown, { chapterID, reaction }: { chapterID: string; reaction: "LIKE" | "DISLIKE" | null }, context: any) => {
+      const userID = requireAuthenticated(context);
+      const id = parseObjectID(chapterID, "Capítulo");
+      if (!await ChapterModel.exists({ _id: id })) throw graphQLError("Capítulo não encontrado.", "NOT_FOUND");
+      const filter = { chapter: id, user: userID };
+      if (reaction) await ChapterReactionModel.updateOne(filter, { $set: { reaction } }, { upsert: true });
+      else await ChapterReactionModel.deleteOne(filter);
+      const [likeCount, dislikeCount, mine] = await Promise.all([
+        ChapterReactionModel.countDocuments({ chapter: id, reaction: "LIKE" }),
+        ChapterReactionModel.countDocuments({ chapter: id, reaction: "DISLIKE" }),
+        reaction ? ChapterReactionModel.findOne(filter).select("reaction").lean() : null,
+      ]);
+      return { likeCount, dislikeCount, myReaction: mine?.reaction ?? null };
     },
-    recordChapterRead: async (_: unknown, { chapterID }: { chapterID: string }, context: any) =>
-      ChapterService.recordRead(chapterID, requireAuthenticated(context)),
     setReaderNodeOnline: (_: unknown, { online }: { online: boolean }, context: any) =>
       ReaderNodeQueue.setOnline(requireAuthenticated(context), online),
     reportChapterPagesToReaderNode: (_: unknown, { chapterID, pageIndexes }: { chapterID: string; pageIndexes: number[] }, context: any) =>

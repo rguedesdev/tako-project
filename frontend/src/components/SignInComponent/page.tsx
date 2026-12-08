@@ -18,7 +18,11 @@ function SignInComponent({ pageTitle }: { pageTitle: string }) {
   const { signIn } = useUser();
   const { showError } = useToast();
   const [submitting, setSubmitting] = useState(false);
-  const { register, handleSubmit, formState: { errors } } = useForm<SignInValues>({
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
     mode: "onTouched",
   });
@@ -28,13 +32,19 @@ function SignInComponent({ pageTitle }: { pageTitle: string }) {
 
     setSubmitting(true);
     try {
-      const requestedNext = new URLSearchParams(window.location.search).get("next");
-      const next = requestedNext?.startsWith("/") && !requestedNext.startsWith("//")
-        ? requestedNext
-        : "/";
+      const requestedNext = new URLSearchParams(window.location.search).get(
+        "next",
+      );
+      const next =
+        requestedNext?.startsWith("/") && !requestedNext.startsWith("//")
+          ? requestedNext
+          : "/releases";
       await signIn(login, password, next);
     } catch (signInError) {
-      showError(signInError, "Não foi possível entrar. Confira seus dados e tente novamente.");
+      showError(
+        signInError,
+        "Não foi possível entrar. Confira seus dados e tente novamente.",
+      );
       setSubmitting(false);
     }
   }
@@ -42,17 +52,30 @@ function SignInComponent({ pageTitle }: { pageTitle: string }) {
   return (
     <section className={styles.authSection} aria-labelledby="signin-title">
       <div className={styles.signInBox}>
-        <Image className={styles.logo} src="/tako-logo.png" alt="Tako Project" width={519} height={149} priority />
-        <h1 id="signin-title" className={styles.signInTitle}>{pageTitle}</h1>
+        <Image
+          className={styles.logo}
+          src="/branding/kraken-mangas-transparent.png"
+          alt="Kraken Mangas"
+          width={916}
+          height={337}
+          priority
+        />
+        <h1 id="signin-title" className={styles.signInTitle}>
+          {pageTitle}
+        </h1>
 
-        <form autoComplete="off" onSubmit={handleSubmit(handleSignIn)} noValidate>
+        <form
+          autoComplete="off"
+          onSubmit={handleSubmit(handleSignIn)}
+          noValidate
+        >
           <InputComponent
-            inputLabel="Username ou e-mail"
+            inputLabel="Nome de usuário ou e-mail"
             inputType="text"
             inputName="login"
             inputID="login"
             autoComplete="off"
-            inputPlaceholder="Digite seu username ou email"
+            inputPlaceholder="Digite seu nome de usuário ou e-mail"
             error={errors.login?.message}
             inputProps={register("login")}
             required
@@ -70,11 +93,15 @@ function SignInComponent({ pageTitle }: { pageTitle: string }) {
           />
 
           <button className={styles.signInBtn} disabled={submitting}>
-            {submitting && <span className={styles.spinner} aria-hidden="true" />}
+            {submitting && (
+              <span className={styles.spinner} aria-hidden="true" />
+            )}
             {submitting ? "Entrando…" : "Entrar"}
           </button>
         </form>
-        <p className={styles.switchAuth}>Ainda não tem uma conta? <Link href="/signup">Cadastre-se</Link></p>
+        <p className={styles.switchAuth}>
+          Ainda não tem uma conta? <Link href="/signup">Cadastre-se</Link>
+        </p>
       </div>
     </section>
   );

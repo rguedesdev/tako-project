@@ -19,6 +19,8 @@ import { commentTypeDefs } from "./modules/comment/schema";
 import { commentResolvers } from "./modules/comment/resolver";
 import { mediaTypeDefs } from "./modules/media/schema";
 import { mediaResolvers } from "./modules/media/resolver";
+import { adminTypeDefs } from "./modules/admin/schema";
+import { adminResolvers } from "./modules/admin/resolver";
 
 const schema = [
   userTypeDefs,
@@ -27,6 +29,7 @@ const schema = [
   chapterTypeDefs,
   commentTypeDefs,
   mediaTypeDefs,
+  adminTypeDefs,
 ];
 
 const resolvers = {
@@ -37,6 +40,7 @@ const resolvers = {
     ...chapterResolvers.Query,
     ...commentResolvers.Query,
     ...mediaResolvers.Query,
+    ...adminResolvers.Query,
   },
   Mutation: {
     ...userResolvers.Mutation,
@@ -44,6 +48,7 @@ const resolvers = {
     ...mangaResolvers.Mutation,
     ...chapterResolvers.Mutation,
     ...commentResolvers.Mutation,
+    ...adminResolvers.Mutation,
   },
   User: {
     ...userResolvers.User,
@@ -73,6 +78,7 @@ const resolvers = {
     ...commentResolvers.CommentAuthor,
   },
   Media: { ...mediaResolvers.Media },
+  AdminManga: { ...adminResolvers.AdminManga },
 };
 
 export { schema, resolvers };

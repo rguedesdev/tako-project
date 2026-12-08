@@ -15,7 +15,7 @@ async function ReleasesPage() {
     <div className={styles.page}>
       <main className={styles.releasesContainer}>
         <ReleaseCarousel chapters={chapters} />
-        <NewChapterCard chapters={chapters} />
+        <NewChapterCard chapters={chapters} hasMore={chapters.length === 40} />
       </main>
     </div>
   );

@@ -2,9 +2,12 @@ import GroupService from "../group/service";
 import { requireAuthenticated } from "../../../services/auth/authorization";
 import UserService from "./service";
 import MediaService from "../media/service";
+import { WalletService } from "../wallet/service";
 
 const userResolvers = {
   Query: {
+    myShopInventory: (_: unknown, __: unknown, context: any) => WalletService.getWallet(requireAuthenticated(context)),
+    publicShopStyle: (_: unknown, { userID }: { userID: string }) => WalletService.publicStyleForUser(userID),
     me: (_: unknown, __: unknown, context: any) =>
       UserService.getAuthenticatedUser(requireAuthenticated(context)),
     usernameAvailable: (_: unknown, { username }: { username: string }) =>
@@ -14,6 +17,9 @@ const userResolvers = {
     user: (_: unknown, { username }: any) => UserService.getByUsername(username),
   },
   Mutation: {
+    purchaseShopItem: (_: unknown, { itemID }: { itemID: string }, context: any) => WalletService.purchaseItem(requireAuthenticated(context), itemID),
+    setShopItemEquipped: (_: unknown, { itemID, type, equipped }: { itemID?: string | null; type: "fontStyle" | "fontColor" | "animation" | "frame"; equipped: boolean }, context: any) =>
+      WalletService.setEquipped(requireAuthenticated(context), equipped ? itemID ?? null : null, type),
     signUp: (_: unknown, { data }: any) => UserService.signUp(data),
     signIn: (_: unknown, { data }: any) => UserService.signIn(data),
     updateMyProfile: (_: unknown, { data }: any, context: any) => UserService.updateProfile(requireAuthenticated(context), data),

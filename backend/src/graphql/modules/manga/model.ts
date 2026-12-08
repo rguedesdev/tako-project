@@ -106,6 +106,7 @@ const mangaSchema = new Schema<IManga>(
 mangaSchema.index({ normalizedTitle: 1 }, { unique: true, partialFilterExpression: { normalizedTitle: { $type: "string" } } });
 mangaSchema.index({ normalizedAliases: 1 });
 mangaSchema.index({ normalizedTitles: 1 }, { unique: true });
+mangaSchema.index({ title: 1, _id: 1 });
 mangaSchema.index(
   { "externalMetadata.malId": 1 },
   { unique: true, partialFilterExpression: { "externalMetadata.malId": { $type: "number" } } },

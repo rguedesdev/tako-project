@@ -31,6 +31,7 @@ interface IGroup {
   name: string;
   description: string;
   country: string;
+  suspended: boolean;
   stats: IStats;
   socialMedias: ILinks;
 }
@@ -63,6 +64,7 @@ const groupSchema = new Schema<IGroup>(
       trim: true,
       enum: COUNTRY_CODES,
     },
+    suspended: { type: Boolean, default: false, index: true },
     // Mapeando o objeto aninhado de Stats
     stats: {
       followers: { type: Number, default: 0 },
@@ -88,6 +90,8 @@ const groupSchema = new Schema<IGroup>(
   },
   { timestamps: true },
 );
+
+groupSchema.index({ name: 1, _id: 1 });
 
 const GroupModel = TakoProjectDB.model<IGroup>("Group", groupSchema);
 

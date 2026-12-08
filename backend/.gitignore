@@ -8,3 +8,4 @@
 
 # Uploads locais são dados de runtime, não artefatos versionáveis
 /.uploads/
+/src/uploads/

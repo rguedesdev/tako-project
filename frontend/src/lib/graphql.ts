@@ -11,6 +11,17 @@ function graphqlUrls() {
 
 interface GraphQLErrorResponse {
   message?: string;
+  extensions?: { code?: string };
+}
+
+export class GraphQLRequestError extends Error {
+  code?: string;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "GraphQLRequestError";
+    this.code = code;
+  }
 }
 
 export async function graphqlRequest<T>(
@@ -53,9 +64,9 @@ export async function graphqlRequest<T>(
     | null;
 
   if (!response.ok || payload?.errors?.length || !payload?.data) {
-    throw new Error(
-      payload?.errors?.[0]?.message ??
-        "Não foi possível se comunicar com o servidor.",
+    throw new GraphQLRequestError(
+      payload?.errors?.[0]?.message ?? "Não foi possível se comunicar com o servidor.",
+      payload?.errors?.[0]?.extensions?.code,
     );
   }
 

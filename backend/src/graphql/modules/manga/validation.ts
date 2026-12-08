@@ -27,6 +27,7 @@ const trackersSchema = z.object({
   animeplanet: trackerUrl("Anime-Planet", ["anime-planet.com"]),
   anidb: trackerUrl("AniDB", ["anidb.net"]),
 }).strict();
+const demographicsSchema = z.array(z.string().trim().min(1).max(60)).max(20);
 
 const mangaFields = {
   title: z.string().trim().min(1, "O título do manga é obrigatório.").max(180),
@@ -34,7 +35,7 @@ const mangaFields = {
   description: z.string().trim().min(120, "A descrição deve ter ao menos 120 caracteres.").max(600),
   mangaka: z.string().trim().min(1, "O nome do mangaká é obrigatório.").max(180),
   genders: z.array(z.string().trim().min(1).max(60)).min(1, "Insira pelo menos um gênero.").max(30),
-  demographics: z.array(z.string().trim().min(1).max(60)).max(20).optional().default([]),
+  demographics: demographicsSchema.optional().default([]),
   mangaCoverID: z.string().regex(/^[a-f\d]{24}$/i, "Capa inválida.").optional(),
   trackers: trackersSchema.optional(),
   isAdult: z.boolean().default(false),
@@ -48,10 +49,10 @@ const mangaUpdateSchema = z.object({
   description: mangaFields.description.optional(),
   mangaka: mangaFields.mangaka.optional(),
   genders: mangaFields.genders.optional(),
-  demographics: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
+  demographics: demographicsSchema.optional(),
   mangaCoverID: mangaFields.mangaCoverID,
   trackers: mangaFields.trackers,
-  isAdult: mangaFields.isAdult,
+  isAdult: mangaFields.isAdult.optional(),
   removeCover: z.boolean().optional(),
 }).strict();
 

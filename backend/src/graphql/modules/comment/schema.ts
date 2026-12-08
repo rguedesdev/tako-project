@@ -10,6 +10,7 @@ const commentTypeDefs = /* GraphQL */ `
     name: String!
     username: String!
     profilePicture: String
+    publicStyle: PublicShopStyle!
   }
 
   type Comment {

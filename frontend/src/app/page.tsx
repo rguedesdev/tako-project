@@ -26,9 +26,9 @@ import { Footer } from "@/components/Footer/page";
 import styles from "./home.module.css";
 
 export const metadata: Metadata = {
-  title: "Tako — Leitor de mangas com arquivos distribuídos via IPFS",
+  title: "Kraken | Leitor de Mangas",
   description:
-    "Descubra como o Tako organiza mangas e como grupos e leitores podem manter as imagens dos capítulos acessíveis por nós IPFS independentes.",
+    "Descubra como o Kraken organiza mangas e como grupos e leitores podem manter as imagens dos capítulos acessíveis por nós IPFS independentes.",
 };
 
 function NetworkDiagram() {
@@ -54,7 +54,7 @@ function NetworkDiagram() {
           <path d="M157 130 350 195M543 130 350 195M238 305 350 195M462 305 350 195M157 130 543 130" />
           <path
             className={styles.networkFlow}
-            d="M157 130 350 195M238 305 350 195M543 130 350 195M462 305 350 195"
+            d="M157 130 350 195M238 305 350 195M543 130 350 195M462 305 350 195M157 130 543 130"
           />
           <circle cx="157" cy="130" r="4" />
           <circle cx="543" cy="130" r="4" />
@@ -64,7 +64,7 @@ function NetworkDiagram() {
         <article className={`${styles.nodePanel} ${styles.nodeScan}`}>
           <div className={styles.nodePanelTitle}>
             <FiMonitor />
-            <span>Computador da scan</span>
+            <span>Computador da Scan</span>
             <i />
           </div>
           <small>Nó publicador</small>
@@ -77,7 +77,7 @@ function NetworkDiagram() {
         <article className={`${styles.nodePanel} ${styles.nodePeer}`}>
           <div className={styles.nodePanelTitle}>
             <FiMonitor />
-            <span>Usuario colaborador</span>
+            <span>Usuario Colaborador 1</span>
             <i />
           </div>
           <small>Nó participante</small>
@@ -90,7 +90,7 @@ function NetworkDiagram() {
         <article className={`${styles.nodePanel} ${styles.nodeReader}`}>
           <div className={styles.nodePanelTitle}>
             <GrPersonalComputer />
-            <span>Outro computador</span>
+            <span>Usuario Colaborador 2</span>
             <i />
           </div>
           <small>Nó participante</small>
@@ -100,9 +100,11 @@ function NetworkDiagram() {
           <span className={styles.localNote}>mantida neste dispositivo</span>
         </article>
         <div className={styles.cidMarker}>
-          <HiOutlineCube aria-hidden="true" />
-          <span>
+          <div className={styles.cidMarkerTitle}>
+            <HiOutlineCube aria-hidden="true" />
             <strong>Mesmo CID</strong>
+          </div>
+          <span>
             <small>Página A em dois nós</small>
             <small>Página B em dois nós</small>
             <small>Página C em um nó</small>
@@ -125,13 +127,13 @@ function MetadataDiagram() {
     >
       <div className={styles.metadataRecord}>
         <div className={styles.diagramLabel}>
-          <FiDatabase /> CATÁLOGO TAKO · METADADOS
+          <FiDatabase /> CATÁLOGO KRAKEN · METADADOS
         </div>
         <strong>Capítulo 08</strong>
         <span>Obra, Scan, número e ordem das páginas</span>
         <div className={styles.cidList}>
-          <code>pages[0] → CID da página 01</code>
-          <code>pages[1] → CID da página 02</code>
+          <code>page[0] → CID da Página 01</code>
+          <code>page[1] → CID da Página 02</code>
           <code>…</code>
         </div>
       </div>
@@ -146,13 +148,13 @@ function MetadataDiagram() {
         </div>
         <div className={styles.imageFiles}>
           <span>
-            <FiFileText /> imagem 01
+            <FiFileText /> Imagem 01
           </span>
           <span>
-            <FiFileText /> imagem 02
+            <FiFileText /> Imagem 02
           </span>
           <span>
-            <FiLayers /> blocos de dados
+            <FiLayers /> Blocos de Dados
           </span>
         </div>
         <p>
@@ -255,16 +257,16 @@ function InstitutionalHome() {
             <span className={styles.eyebrow}>
               <i /> O PRIMEIRO LEITOR DE MANGAS ONLINE VIA IPFS
             </span>
-            <h1 id="hero-title">Leitor de mangas 100% descentralizado</h1>
+            <h1 id="hero-title">
+              O Kraken é um Leitor de Manga 100% descentralizado
+            </h1>
             <ul className={styles.heroPoints}>
               <li>
                 Cada Scan funciona como um nó dentro da rede e sincroniza as
                 imagens dos capítulos via IPFS. Cada imagem recebe um endereço
                 único, chamado CID.
               </li>
-              <li>
-                O Tako Project organiza os mangas e capítulos em um catálogo.
-              </li>
+              <li>O Kraken organiza os Mangas e capítulos em um catálogo.</li>
               <li>
                 Usuários também podem participar como nós, ajudando a manter os
                 arquivos distribuídos e disponíveis.
@@ -272,18 +274,35 @@ function InstitutionalHome() {
             </ul>
             <div className={styles.heroActions}>
               <Link className={styles.primaryButton} href="/mangas">
-                Explorar mangas <FiArrowRight aria-hidden="true" />
+                Explorar Mangas <FiArrowRight aria-hidden="true" />
               </Link>
               <a className={styles.secondaryButton} href="#participar">
                 Ver como participar <FiArrowDownRight aria-hidden="true" />
               </a>
             </div>
             <p className={styles.heroNote}>
-              Você pode começar apenas lendo. Colaborar com armazenamento é
-              opcional e requer o aplicativo desktop Takop.
+              Você pode começar apenas como leitor. Colaborar com armazenamento
+              é opcional e requer o aplicativo Kraken Desktop.
             </p>
           </div>
           <NetworkDiagram />
+          <aside
+            className={`${styles.nodeDefinition} ${styles.heroIpfsDefinition}`}
+          >
+            <span className={styles.definitionIcon}>
+              <HiOutlineCube aria-hidden="true" />
+            </span>
+            <p>
+              <strong>O que é o IPFS?</strong> É um protocolo e uma rede
+              distribuída para localizar e compartilhar arquivos pelo conteúdo.
+              Cada arquivo recebe um CID, e os nós que o armazenam podem
+              fornecê-lo a outros participantes.
+              <small className={styles.definitionFootnote}>
+                * CID: Content Identifier — identificador de conteúdo, um código
+                calculado a partir dos dados do arquivo.
+              </small>
+            </p>
+          </aside>
           <div className={styles.heroIndex} aria-hidden="true">
             <span>CATÁLOGO · REFERÊNCIAS · ARQUIVOS</span>
             <span>UMA IMAGEM PODE TER MAIS DE UMA FONTE</span>
@@ -302,9 +321,9 @@ function InstitutionalHome() {
               O site organiza. Os nós mantêm os arquivos.
             </h2>
             <p>
-              Metadados e imagens são coisas diferentes. O Tako Project registra
-              a obra, o capítulo e as referências às páginas. O IPFS identifica
-              os dados das imagens; os nós que os armazenam podem fornecê-los.
+              Metadados e imagens são coisas diferentes. O Kraken registra a
+              obra, o capítulo e as referências às páginas. O IPFS identifica os
+              dados das imagens; os nós que os armazenam podem fornecê-los.
             </p>
           </div>
           <MetadataDiagram />
@@ -316,8 +335,8 @@ function InstitutionalHome() {
               <strong>O que é um nó?</strong> É um computador que executa
               software compatível com IPFS e pode armazenar ou fornecer
               determinados arquivos. Cada participante mantém seu próprio
-              conjunto local; não é necessário que todos guardem todos os
-              capítulos.
+              conjunto local; não é necessário que todos os participantes
+              guardem todos os capítulos.
             </p>
           </div>
         </section>
@@ -329,14 +348,14 @@ function InstitutionalHome() {
               Da pasta de imagens ao capítulo no catálogo.
             </h2>
             <p>
-              Uma Scan administra o grupo, registra mangas e cria capítulos pelo
-              Tako Project desktop. A obra e o capítulo entram no catálogo; os
+              Uma Scan administra o Grupo, registra Mangas e cria Capítulos pelo
+              Kraken Desktop. A obra e o capítulo entram no catálogo; os
               arquivos das páginas são adicionados individualmente ao IPFS.
             </p>
             <div className={styles.desktopStamp}>
               <FiMonitor />
               <span>
-                Takop<small>aplicativo desktop</small>
+                Kraken Desktop<small>Aplicativo</small>
               </span>
             </div>
           </div>
@@ -344,7 +363,7 @@ function InstitutionalHome() {
             <li>
               <span>01</span>
               <div>
-                <h3>Crie uma conta e acesse o site Tako Project</h3>
+                <h3>Crie uma conta no Kraken Mangas</h3>
                 <p>
                   Personalize seu perfil, favorite os mangas que está lendo,
                   comente e interaja com outros leitores.
@@ -357,9 +376,9 @@ function InstitutionalHome() {
               <div>
                 <h3>Baixe o aplicativo para desktop e crie um grupo</h3>
                 <p>
-                  Faça download do Aplicativo Desktop da Scan, de acordo com o
-                  seu sistema operacional. Ative o armazenamento para as scans
-                  no aplicativo, crie e administre seus grupos.
+                  Faça download do Kraken Desktop, de acordo com o seu sistema
+                  operacional. Ative o armazenamento para Scans no aplicativo,
+                  crie e administre seus grupos.
                 </p>
               </div>
             </li>
@@ -369,9 +388,10 @@ function InstitutionalHome() {
               <div>
                 <h3>Cadastre os Mangas</h3>
                 <p>
-                  Preencha as informações bibliográficas. A busca
-                  Jikan/MyAnimeList auxilia no preenchimento, quando disponível,
-                  evitando possíveis informações incorretas e duplicidades.
+                  O aplicativo auxilia você buscando as informações no banco de
+                  dados do MyAnimeList (via Jikan API), facilitando o
+                  preenchimento — quando disponível — evitando possíveis
+                  informações incorretas e duplicidades.
                 </p>
               </div>
             </li>
@@ -380,8 +400,8 @@ function InstitutionalHome() {
               <div>
                 <h3>Selecione as imagens do capítulo</h3>
                 <p>
-                  O Tako Project percorre os arquivos de imagem em ordem e
-                  adiciona cada imagem individualmente ao IPFS, fixando-a no nó
+                  O Kraken Desktop percorre os arquivos de imagem em ordem e
+                  adiciona cada uma individualmente ao IPFS, fixando-as no nó
                   local da scan.
                 </p>
               </div>
@@ -392,7 +412,7 @@ function InstitutionalHome() {
                 <h3>Cadastre o capítulo e referências</h3>
                 <p>
                   O catálogo guarda os metadados, a lista ordenada de CIDs e as
-                  URLs de reserva correspondentes. O CID identifica os dados da
+                  URLs reserva correspondentes. O CID identifica os dados da
                   imagem, não o capítulo como unidade editorial.
                 </p>
               </div>
@@ -405,8 +425,8 @@ function InstitutionalHome() {
             <p>
               <strong>O que é adicionado ao IPFS?</strong> Os bytes de cada
               imagem. O IPFS os representa em blocos e calcula um CID baseado no
-              conteúdo. O Takop também envia uma cópia de reserva das imagens
-              para uma VPS segura, e são usadas apenas em casa de
+              conteúdo. O Kraken Desktop também envia uma cópia reserva das
+              imagens para uma VPS segura, e são usadas apenas em casa de
               indisponibilidade total dos arquivos na rede IPFS.
             </p>
           </aside>
@@ -416,10 +436,10 @@ function InstitutionalHome() {
           <div className={styles.readingHeader}>
             <span className={styles.eyebrow}>02 · LEITURA</span>
             <h2 id="reading-title">
-              O leitor usa os CIDs para buscar cada página.
+              O sistema usa os CIDs para buscar cada página.
             </h2>
             <p>
-              Ao abrir um capítulo, a página web consulta o registro do Tako
+              Ao abrir um capítulo, o site consulta o banco de dados do Kraken
               para saber a ordem das imagens e os identificadores associados a
               elas.
             </p>
@@ -428,14 +448,17 @@ function InstitutionalHome() {
             <article className={styles.readingStage}>
               <div className={styles.stageHeading}>
                 <HiOutlineBookOpen />
-                <h3>Escolha um capítulo</h3>
-                <span className={styles.stageNumber}>01</span>
+                <h3>Escolha e acesse um capítulo</h3>
+                <span className={styles.stageNumber}>
+                  <span>1</span>
+                </span>
               </div>
               <p>
-                O site consulta os metadados do capítulo e recebe a lista
-                ordenada de CIDs e as referências de reserva.
+                Você acessa o capítulo de um Manga; o site consulta os metadados
+                dele no banco de dados, recebe a lista ordenada de CIDs e as
+                referências reserva.
               </p>
-              <small>CATÁLOGO TAKO</small>
+              <small>CATÁLOGO KRAKEN</small>
             </article>
             <span className={styles.flowArrow} aria-hidden="true">
               <FiArrowRight />
@@ -443,8 +466,10 @@ function InstitutionalHome() {
             <article className={styles.readingStage}>
               <div className={styles.stageHeading}>
                 <HiOutlineCube />
-                <h3>Solicite uma imagem</h3>
-                <span className={styles.stageNumber}>02</span>
+                <h3>O Kraken solicita as imagens</h3>
+                <span className={styles.stageNumber}>
+                  <span>2</span>
+                </span>
               </div>
               <p>
                 O leitor tenta recuperar os dados pelo CID usando o gateway da
@@ -459,11 +484,13 @@ function InstitutionalHome() {
               <div className={styles.stageHeading}>
                 <HiOutlineCube />
                 <h3>Um nó acessível fornece os blocos</h3>
-                <span className={styles.stageNumber}>03</span>
+                <span className={styles.stageNumber}>
+                  <span>3</span>
+                </span>
               </div>
               <p>
                 Os nós que mantêm aqueles dados podem fornecê-los. Se as fontes
-                IPFS falharem, o leitor tenta a URL de reserva.
+                IPFS falharem, o leitor tenta a URL reserva.
               </p>
               <small>IPFS · RESERVA TELEGRAM</small>
             </article>
@@ -473,12 +500,14 @@ function InstitutionalHome() {
             <article className={styles.readingStage}>
               <div className={styles.stageHeading}>
                 <FiLayers />
-                <h3>A página aparece no navegador</h3>
-                <span className={styles.stageNumber}>04</span>
+                <h3>As páginas são exibidas no site</h3>
+                <span className={styles.stageNumber}>
+                  <span>4</span>
+                </span>
               </div>
               <p>
-                As imagens recuperadas são apresentadas na ordem registrada para
-                o capítulo.
+                As imagens recuperadas ficam disponíveis para leitura na ordem
+                registrada no capítulo.
               </p>
               <small>LEITOR WEB</small>
             </article>
@@ -554,8 +583,9 @@ function InstitutionalHome() {
               <div>
                 <h3>Administrar uma scan</h3>
                 <p>
-                  Use o Takop desktop para organizar o grupo, cadastrar obras e
-                  publicar capítulos com as imagens.
+                  Use o Kraken desktop para criar e organizar grupos, cadastrar
+                  obras, publicar capítulos e sincronizar as imagens na rede
+                  IPFS.
                 </p>
               </div>
               <Link href="/scans">
@@ -568,9 +598,9 @@ function InstitutionalHome() {
               <div>
                 <h3>Colaborar com armazenamento</h3>
                 <p>
-                  Ative a colaboração e defina um limite no Takop. O aplicativo
-                  mantém localmente páginas solicitadas ao nó colaborador; ele
-                  não baixa automaticamente tudo o que você lê.
+                  Ative a colaboração e defina um limite no Kraken Desktop. O
+                  aplicativo mantém localmente páginas solicitadas ao nó
+                  colaborador; ele não baixa automaticamente tudo o que você lê.
                 </p>
               </div>
               <span className={styles.desktopOnly}>
@@ -581,34 +611,40 @@ function InstitutionalHome() {
         </section>
 
         <section className={styles.rewards} aria-labelledby="rewards-title">
-          <div className={styles.rewardsCopy}>
+          <div className={styles.rewardsHeading}>
             <span className={styles.eyebrow}>05 · RECONHECIMENTO</span>
-            <h2 id="rewards-title">Contribuição e itens cosméticos.</h2>
+            <h2 id="rewards-title">Contribuição e itens decorativos.</h2>
+          </div>
+          <div className={styles.rewardsCopy}>
             <p>
               A proposta do produto é reconhecer contribuições confirmadas com
-              pontos para itens cosméticos, como cores para o nome e molduras de
-              perfil.
+              pontos para itens decorativos, como cores para o nome e molduras
+              de perfil.
             </p>
-            <p className={styles.rewardsStatus}>
-              Limite atual do código: a OtaMart ainda é demonstrativa e não
+            {/* <p className={styles.rewardsStatus}>
+              Limite atual do código: o OtaMart ainda é demonstrativa e não
               credita pontos por armazenamento. Saldo e preços exibidos nela
               também são de demonstração.
-            </p>
+            </p> */}
             <Link href="/otamart">
               Conhecer a OtaMart <FiArrowRight />
             </Link>
           </div>
           <div className={styles.rewardMechanism}>
             <div className={styles.rewardStep}>
-              <span>1</span>
+              <span>
+                <span>1</span>
+              </span>
               <FiHardDrive />
-              <p>O Takop mantém arquivos solicitados no nó colaborador.</p>
+              <p>O Kraken mantém arquivos solicitados no nó colaborador.</p>
             </div>
             <span className={styles.rewardConnector} aria-hidden="true">
               <FiArrowRight />
             </span>
             <div className={styles.rewardStep}>
-              <span>2</span>
+              <span>
+                <span>2</span>
+              </span>
               <FiCheck />
               <p>Uma contribuição precisa ser reconhecida pelo sistema.</p>
             </div>
@@ -616,17 +652,16 @@ function InstitutionalHome() {
               <FiArrowRight />
             </span>
             <div className={styles.rewardStep}>
-              <span>3</span>
+              <span>
+                <span>3</span>
+              </span>
               <RiCopperCoinLine />
-              <p>
-                Pontos poderão ser usados em cosméticos quando o crédito estiver
-                implementado.
-              </p>
+              <p>Pontos poderão ser usados em item decorativos.</p>
             </div>
             <div className={styles.cosmeticExamples}>
-              <span>EXEMPLOS COSMÉTICOS</span>
-              <b>Cor de nome</b>
-              <b>Moldura de perfil</b>
+              <span>EXEMPLOS DECORATIVOS</span>
+              <b>Cor de Nome</b>
+              <b>Moldura de Perfil</b>
             </div>
           </div>
         </section>
@@ -640,7 +675,7 @@ function InstitutionalHome() {
           </div>
           <div className={styles.finalActions}>
             <Link className={styles.primaryButton} href="/mangas">
-              Explorar mangas <FiArrowRight />
+              Explorar Mangas <FiArrowRight />
             </Link>
             <a className={styles.textAction} href="#participar">
               Ver formas de participação

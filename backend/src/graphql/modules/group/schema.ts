@@ -1,7 +1,7 @@
 const groupTypeDefs = /* GraphQL */ `
   ### ROOT TYPES ###
   extend type Query {
-    groups: [Group!]!
+    groups(limit: Int, afterName: String, afterID: ID): [Group!]!
     group(id: ID!): Group
     groupTeamCandidates(groupID: ID!, search: String!): [GroupTeamCandidate!]!
     groupClaims: [GroupClaim!]!

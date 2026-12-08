@@ -53,6 +53,7 @@ chapterSchema.index({ manga: 1, group: 1, chapterNumber: 1 }, { unique: true });
 chapterSchema.index({ group: 1, manga: 1 });
 chapterSchema.index({ manga: 1, chapterNumber: -1, createdAt: -1 });
 chapterSchema.index({ createdAt: -1 });
+chapterSchema.index({ createdAt: -1, _id: -1 });
 
 const ChapterModel = TakoProjectDB.model<IChapter>("Chapter", chapterSchema);
 

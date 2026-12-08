@@ -9,7 +9,7 @@ import { GroupMangaModel } from "../manga/group-manga-model";
 import MediaService from "../media/service";
 import { graphQLError } from "../../errors";
 import { Types } from "mongoose";
-import { CommentLikeModel, CommentModel } from "../comment/model";
+import { ChapterReactionModel } from "../chapter/reaction-model";
 import { GroupFollowModel } from "./group-follow-model";
 import { parseObjectID } from "../../validation";
 
@@ -19,12 +19,28 @@ class GroupService {
   }
 
   static async getGroups() {
-    const groups = await GroupModel.find().sort({ name: 1 }).lean();
+    const groups = await GroupModel.find({ suspended: { $ne: true } }).sort({ name: 1 }).lean();
+    return groups.map(GroupService.serialize);
+  }
+
+  static async getGroupCatalogPage(args: any) {
+    const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 100);
+    const filter: Record<string, any> = { suspended: { $ne: true } };
+    if (args.afterName != null || args.afterID != null) {
+      if (typeof args.afterName !== "string" || !Types.ObjectId.isValid(args.afterID)) {
+        throw graphQLError("Cursor da lista de scans inválido.", "BAD_USER_INPUT");
+      }
+      filter.$or = [
+        { name: { $gt: args.afterName } },
+        { name: args.afterName, _id: { $gt: new Types.ObjectId(args.afterID) } },
+      ];
+    }
+    const groups = await GroupModel.find(filter).sort({ name: 1, _id: 1 }).limit(limit).lean();
     return groups.map(GroupService.serialize);
   }
 
   static async getByOwnerID(ownerID: string) {
-    const groups = await GroupModel.find({ ownerID }).lean();
+    const groups = await GroupModel.find({ ownerID, suspended: { $ne: true } }).lean();
     return groups.map((group) => ({ ...group, id: group._id.toString() }));
   }
 
@@ -78,7 +94,7 @@ class GroupService {
 
   static async getGroup(id: string) {
     // .lean() traz o objeto puro do banco (só tem ._id)
-    const group = await GroupModel.findById(id).lean();
+    const group = await GroupModel.findOne({ _id: id, suspended: { $ne: true } }).lean();
 
     if (!group) {
       throw new Error("Grupo não encontrado!");
@@ -91,24 +107,14 @@ class GroupService {
   }
 
   static async getMangas(groupId: string, showAdultContent = false) {
-    const [chapterIDs,relations]=await Promise.all([ChapterModel.distinct("manga",{group:groupId}),GroupMangaModel.find({group:groupId}).select("manga descriptionOverride mangaCoverIDOverride").lean()]);
-    const relationByManga = new Map(relations.map((relation) => [String(relation.manga), relation] as const));
+    const [chapterIDs,relations]=await Promise.all([ChapterModel.distinct("manga",{group:groupId}),GroupMangaModel.find({group:groupId}).select("manga").lean()]);
     const mangaIDs=[...new Set([...chapterIDs.map(String),...relations.map(r=>String(r.manga))])];
     const mangas = await MangaModel.find({ _id: { $in: mangaIDs }, ...(showAdultContent ? {} : { isAdult: { $ne: true } }) })
       .sort({ title: 1 })
       .lean();
-    return mangas.map((manga) => {
-      const relation = relationByManga.get(manga._id.toString());
-      return {
-        ...manga,
-        ...(relation?.descriptionOverride ? { description: relation.descriptionOverride } : {}),
-        ...(relation?.mangaCoverIDOverride ? { mangaCoverID: relation.mangaCoverIDOverride } : {}),
-        id: manga._id.toString(),
-        isAdult: manga.isAdult === true,
-      };
-    });
+    return mangas.map((manga) => ({ ...manga, id: manga._id.toString(), isAdult: manga.isAdult === true }));
   }
-  static async updateGroup(id:string,data:any,userID:string){id=parseObjectID(id,"Grupo");const current=await GroupModel.findOne({_id:id,ownerID:userID}).lean();if(!current)throw graphQLError("Grupo não encontrado ou sem permissão.","FORBIDDEN");data=GroupValidation.updateGroup(data);const updates:any={};for(const f of ["name","description"]){if(data[f]!==undefined)updates[f]=data[f];}if(data.socialMedias!==undefined)updates.socialMedias={...(current.socialMedias??{}),...data.socialMedias};if(data.countryCode!==undefined)updates.country=data.countryCode;const next=data.removeImage?null:data.groupImageID===undefined?current.groupImageID:data.groupImageID;const changed=String(next??"")!==String(current.groupImageID??"");if(changed&&next){await MediaService.requireAttachable(next,userID,"GROUP_IMAGE");await MediaService.attach(next,userID,"GROUP_IMAGE","GROUP",id);updates.groupImageID=next;}const result=await GroupModel.findByIdAndUpdate(id,{$set:updates},{returnDocument:"after",runValidators:true});if(changed&&current.groupImageID)await MediaService.orphan(current.groupImageID,"GROUP",id);return result;}
+  static async updateGroup(id:string,data:any,userID:string){id=parseObjectID(id,"Grupo");const current=await GroupModel.findOne({_id:id,ownerID:userID,suspended:{$ne:true}}).lean();if(!current)throw graphQLError("Grupo não encontrado ou sem permissão.","FORBIDDEN");data=GroupValidation.updateGroup(data);const updates:any={};for(const f of ["name","description"]){if(data[f]!==undefined)updates[f]=data[f];}if(data.socialMedias!==undefined)updates.socialMedias={...(current.socialMedias??{}),...data.socialMedias};if(data.countryCode!==undefined)updates.country=data.countryCode;const next=data.removeImage?null:data.groupImageID===undefined?current.groupImageID:data.groupImageID;const changed=String(next??"")!==String(current.groupImageID??"");if(changed&&next){await MediaService.requireAttachable(next,userID,"GROUP_IMAGE");await MediaService.attach(next,userID,"GROUP_IMAGE","GROUP",id);updates.groupImageID=next;}const result=await GroupModel.findByIdAndUpdate(id,{$set:updates},{returnDocument:"after",runValidators:true});if(changed&&current.groupImageID)await MediaService.orphanAndDelete(current.groupImageID,"GROUP",id);return result;}
 
   static async getStats(
     groupId: string,
@@ -116,34 +122,42 @@ class GroupService {
   ) {
     const groupObjectID = new Types.ObjectId(groupId);
     const wants = new Set(requestedFields);
-    const needsChapterAggregate = wants.has("views") || wants.has("likes");
+    const needsChapterAggregate = wants.has("views");
     const accumulators: Record<string, unknown> = {};
     if (wants.has("chapters")) accumulators.chapters = { $sum: 1 };
     if (wants.has("views")) accumulators.views = { $sum: { $ifNull: ["$views", 0] } };
-    if (wants.has("likes")) accumulators.likes = { $sum: { $size: "$commentLikes" } };
 
     const chapterPipeline: any[] = [{ $match: { group: groupObjectID } }];
-    if (wants.has("likes")) {
-      chapterPipeline.push(
-        { $lookup: { from: CommentModel.collection.name, localField: "_id", foreignField: "chapter", as: "comments" } },
-        { $lookup: { from: CommentLikeModel.collection.name, localField: "comments._id", foreignField: "comment", as: "commentLikes" } },
-      );
-    }
     if (needsChapterAggregate) chapterPipeline.push({ $group: { _id: null, ...accumulators } });
 
-    const [followers, chapterCount, chapterRows, chapterMangaIDs, relatedMangaIDs] = await Promise.all([
+    const [followers, chapterCount, chapterRows, chapterMangaIDs, relatedMangaIDs, likeMangaIDs] = await Promise.all([
       wants.has("followers") ? GroupFollowModel.countDocuments({ group: groupObjectID }) : null,
       wants.has("chapters") && !needsChapterAggregate ? ChapterModel.countDocuments({ group: groupObjectID }) : null,
       needsChapterAggregate ? ChapterModel.aggregate(chapterPipeline) : [],
       wants.has("mangas") ? ChapterModel.distinct("manga", { group: groupObjectID }) : [],
       wants.has("mangas") ? GroupMangaModel.distinct("manga", { group: groupObjectID }) : [],
+      wants.has("likes")
+        ? Promise.all([
+          ChapterModel.distinct("manga", { group: groupObjectID }),
+          GroupMangaModel.distinct("manga", { group: groupObjectID }),
+        ]).then(([chapterMangas, relatedMangas]) => [...new Map([...chapterMangas, ...relatedMangas].map((id) => [String(id), id])).values()])
+        : [],
     ]);
     const chapterStats = chapterRows[0] ?? {};
     const stats: Record<string, number> = {};
     if (wants.has("followers")) stats.followers = followers ?? 0;
     if (wants.has("chapters")) stats.chapters = needsChapterAggregate ? chapterStats.chapters ?? 0 : chapterCount ?? 0;
     if (wants.has("views")) stats.views = chapterStats.views ?? 0;
-    if (wants.has("likes")) stats.likes = chapterStats.likes ?? 0;
+    if (wants.has("likes")) {
+      const likeRows = likeMangaIDs.length ? await ChapterModel.aggregate([
+        { $match: { manga: { $in: likeMangaIDs } } },
+        { $lookup: { from: ChapterReactionModel.collection.name, localField: "_id", foreignField: "chapter", as: "chapterReactions" } },
+        { $unwind: "$chapterReactions" },
+        { $match: { "chapterReactions.reaction": "LIKE" } },
+        { $count: "likes" },
+      ]) : [];
+      stats.likes = likeRows[0]?.likes ?? 0;
+    }
     if (wants.has("mangas")) {
       stats.mangas = new Set([...chapterMangaIDs, ...relatedMangaIDs].map(String)).size;
     }
